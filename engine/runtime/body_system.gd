@@ -209,6 +209,8 @@ static func _change_part(game, form: String, part: String, message: bool = true)
 		var word: String = {"head": "face", "torso": "[one of][body type] [or][body descriptor] [or][body descriptor] [or][at random]body",
 			"tail": "ass", "cock": "groin"}.get(part, part)
 		_say(game, "Your %s [one of]tingles[or]goes flush[or]vibrates with odd pleasure[or]goes cold[or]feels oily[at random] as %s." % [word, change])
+	if part == "torso":
+		_size_before = ItemSystem.scale(game)
 	game.set_value("player.body." + part, form)
 	game.looking_asked = false
 	var described := _text(game, data.get("description", ""))
@@ -227,8 +229,15 @@ static func form_scale(game, form: String) -> int:
 	return int(game.content.typed_value("form", form, "scale", "3"))
 
 
+## The player's size before the torso last changed, for _attributes.
+static var _size_before := -1
+
+
 ## Size, and gear that no longer fits or suits the body (Infections.i7x:952-994).
+## Worn gear is checked for fit only when the size changes, as in attributeinfect.
 static func _attributes(game, form: String) -> void:
+	var before := _size_before if _size_before >= 0 else ItemSystem.scale(game)
+	_size_before = -1
 	game.state.values.erase("player.scale")
 	var target := form_scale(game, form)
 	var tags: Array = CreatureChangeSystem.form_tags(game, form)
@@ -238,7 +247,8 @@ static func _attributes(game, form: String) -> void:
 				var they := ItemSystem.plural(game, id)
 				_say(game, "Sadly, the %s %s incompatible with your new body type, so you can do nothing but take %s off." % [ItemSystem.item_name(game, id), "are" if they else "is", "them" if they else "it"])
 				game.state.equipped.erase(id)
-	ItemSystem.resize(game, target)
+	if target != before:
+		ItemSystem.resize(game, target)
 	game.state.values.erase("player.scale")  # the form gives the size from now on
 
 

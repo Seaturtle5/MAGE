@@ -18,6 +18,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - The validator checks every way an event is found: the places of `walking into` and `travelling to` were not checked when the event could also be found by exploring.
 - `~ pick random creature ...` picks the zone's creatures of any level and time of day, as the original's picks did; only `as a meeting` keeps the level limit and the time of day of random meetings. Bans and wards still hold.
 - `-> end` in an ending's `play` ends only that ending; the epilogue goes on with the next ending (it stopped the whole epilogue, so no later ending was told).
+- A new body checks the worn gear for fit (and says so) only when it changes the player's size, as the original's attributeinfect; a body of the same size no longer repeats "hangs fairly loose" for every piece.
 - A creature's `fight starts` (and the combat rules' before it) plays before its encounter scene, as the original's PrepCombat did before the description, so the encounter can read what the preparation rolled; the encounter still plays outside the fight.
 
 ## 1.0.2 (2026-11-21)
