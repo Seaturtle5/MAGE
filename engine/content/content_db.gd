@@ -43,7 +43,7 @@ const SCHEMA := {
 	"game_mode": {"name": "text", "description": "text", "exploration bonus": "text", "encounter bonus": "text", "scavenge bonus": "text", "carry bonus": "text", "loot bonus": "text", "source": "meta"},
 	"feat": {"name": "text", "description": "text", "exploration bonus": "text", "encounter bonus": "text",
 		"scavenge bonus": "text", "loot bonus": "text", "carry bonus": "text", "bonuses when": "text", "body text": "text", "group": "text", "available when": "text",
-		"rest": "text", "rest text": "text", "gained": "script", "source": "meta", "fight actions": "menu"},
+		"rest": "text", "rest text": "text", "gained": "script", "flag": "text", "source": "meta", "fight actions": "menu"},
 	"level_rules": {"xp needed": "text", "xp needed modifiers": "fields", "levels when": "text", "level up": "script",
 		"source": "meta"},
 	"interest": {"name": "text", "description": "text", "default": "text", "group": "text", "source": "meta"},

@@ -113,6 +113,34 @@ var looking := 0
 var looking_asked := false  ## a text asked whether the player is looking at themself
 
 
+## Value paths that feats name in `flag:` -> the IDs of those feats, for the
+## content loaded now (built when first needed).
+var _feat_flags := {}
+var _feat_flags_of: ContentDB = null
+
+
+func feat_flags() -> Dictionary:
+	if _feat_flags_of != content:
+		_feat_flags_of = content
+		_feat_flags = {}
+		for id: String in content.all_of("feat"):
+			var path := content.typed_value("feat", id, "flag", "")
+			if path != "":
+				if not _feat_flags.has(path):
+					_feat_flags[path] = []
+				_feat_flags[path].append(id)
+	return _feat_flags
+
+
+## The player loses a feat. A yes/no value the feat names in `flag:` goes back
+## to no with it (the original's Sterile feat and its sterile flag).
+func lose_feat(id: String) -> void:
+	state.feats.erase(id)
+	var path := content.typed_value("feat", id, "flag", "")
+	if path != "":
+		state.values[path] = false
+
+
 func value(path: String) -> Variant:
 	if _subject != "" and path.begins_with("player."):
 		path = _subject + path.substr(6)
@@ -164,6 +192,11 @@ func value(path: String) -> Variant:
 		return looked
 	if path.begins_with("enemy.") or path.begins_with("fight."):
 		return _fight_value(path)
+	var flags := feat_flags()
+	if flags.has(path):
+		for id: String in flags[path]:
+			if id in state.feats:
+				return true  # a feat's `flag:` reads yes while the player has the feat
 	if state.values.has(path):
 		return state.values[path]
 	if path.begins_with("level."):
@@ -1181,7 +1214,7 @@ func apply(e: Dictionary) -> void:
 				state.feats.append(e.feat)
 				notice("Feat gained: %s" % e.feat.capitalize(), quiet)
 			elif not e.add and e.feat in state.feats:
-				state.feats.erase(e.feat)
+				lose_feat(e.feat)
 				notice("Feat lost: %s" % e.feat.capitalize(), quiet)
 		"trait":
 			var list: Array = state.traits.get(e.who, [])
@@ -2484,7 +2517,7 @@ func end_condition(id: String) -> void:
 			if u.had and u.feat not in state.feats:
 				state.feats.append(u.feat)
 			elif not u.had:
-				state.feats.erase(u.feat)
+				lose_feat(u.feat)
 		elif u.has("delta"):
 			change_value(u.path, -int(u.delta))
 		elif u.had:

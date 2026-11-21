@@ -8,6 +8,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `fight X quietly:` leaves out the creature's own texts (encounter, vore offer, trophies and loot, `defeated` and `victory`), as fights inside the original's events did; the scene's own blocks tell what happens.
 - `~ pick random infectious creature ...` leaves out creatures with `infectious: no`.
 - Events found by exploring, hunting or scavenging play in a situation, as in the original: every fight in them (also in scenes they play) is quiet as with `quietly`, and a random fight there can meet banned creatures; `fight X with its texts:` keeps the creature's texts.
+- A feat's `flag: player.<value>` names a yes/no value that reads yes while the player has the feat, however it came (also in older saves); losing the feat sets it back to no.
 
 **Fixed**
 - `player is in an event` is the original's inasituation: true in events found by exploring, hunting or scavenging and in quiet fights, no longer in walk-in or other events.

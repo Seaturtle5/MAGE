@@ -1137,6 +1137,11 @@ func _check_levels() -> void:
 				_warn(d.fields["available when"].line, "Available when only matters for a feat with a group that levels offer.")
 		if d.fields.has("group") and not d.fields.group.value.is_valid_identifier():
 			_err(d.fields.group.line, "A feat group is one word, such as fun.")
+		if d.fields.has("flag"):
+			if not d.fields.flag.value.begins_with("player.") or d.fields.flag.value.count(".") != 1:
+				_err(d.fields.flag.line, "A feat's flag is a yes/no value of the player, such as 'flag: player.sterile'.")
+			else:
+				_check_path(d.fields.flag.value, d.fields.flag.line)
 	for id in db.all_of("interest"):
 		var d := db.get_def("interest", id)
 		_path = d.path
