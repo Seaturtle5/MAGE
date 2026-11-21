@@ -535,7 +535,7 @@ static func _match(s: String) -> Dictionary:
 			"pick":
 				var favored: Array = []
 				var fav_text := m.get_string(4)
-				# "... as a meeting": weighted as a random meeting is (the combat rules' kindred).
+				# "... as a meeting": picked as a random meeting is (level limit, time of day, the combat rules' kindred).
 				var meeting := m.get_string(5) != "" or fav_text.ends_with(" as a meeting")
 				for c in fav_text.trim_suffix(" as a meeting").split(",", false):
 					favored.append(c.strip_edges())

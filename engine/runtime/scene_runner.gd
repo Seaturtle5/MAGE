@@ -2106,7 +2106,10 @@ func _explore_location(zone: String, bonus: int) -> bool:
 ## (or the named one), with the tag if given (on the creature or its form), the
 ## favored ones counted twice. With none there, the scene falls back to the
 ## outside; "a creature is picked" is false when none can be found. `infectious`
-## leaves out creatures with `infectious: no`.
+## leaves out creatures with `infectious: no`. Like the original's loops over the
+## Table of Random Critters, a pick takes creatures of any level and time of day
+## (bans and wards still hold); `meeting` ("as a meeting") picks as a random
+## meeting does: the level limit, the time of day and the kindred weighting.
 func pick_creature(tag: String, zone: String, favoring: Array, with_outside: bool = false, meeting: bool = false, infectious: bool = false) -> void:
 	game.state.values.erase("picked.creature")
 	if zone == "anywhere":
@@ -2136,7 +2139,7 @@ func pick_creature(tag: String, zone: String, favoring: Array, with_outside: boo
 		var pool: Array = []
 		var ids: Array = []
 		for z: String in group:
-			for id: String in encounter_pool(z):
+			for id: String in encounter_pool(z, false, false, not meeting):
 				if id not in ids:
 					ids.append(id)
 		for id: String in ids:
@@ -2164,8 +2167,9 @@ func pick_creature(tag: String, zone: String, favoring: Array, with_outside: boo
 ## combat rules' `level limit` holds for random meetings only: a creature of
 ## any level can be hunted for. `banned_too`: banned creatures are met as well
 ## by their own tags (a random fight in a situation, Fighting.i7x:31); wards still
-## keep them out, and so do variant filters.
-func encounter_pool(zone: String, hunted: bool = false, banned_too: bool = false) -> Array:
+## keep them out, and so do variant filters. `any_level`: neither the level limit
+## nor the time of day holds (a scene's random pick, not a meeting).
+func encounter_pool(zone: String, hunted: bool = false, banned_too: bool = false, any_level: bool = false) -> Array:
 	var out: Array = []
 	var limit := CombatSystem.level_limit(game)  # combat rules' `level limit`
 	for id in game.content.all_of("creature"):
@@ -2180,9 +2184,9 @@ func encounter_pool(zone: String, hunted: bool = false, banned_too: bool = false
 		if not VariantSystem.meetable(game, id, hunted):
 			continue
 		var active: String = game.content.typed_value("creature", id, "active", "always")
-		if (active == "day" and not game.is_day()) or (active == "night" and game.is_day()):
+		if not any_level and ((active == "day" and not game.is_day()) or (active == "night" and game.is_day())):
 			continue
-		if not hunted and limit >= 0 and CombatSystem.number(game, id, "level", 1) > limit:
+		if not hunted and not any_level and limit >= 0 and CombatSystem.number(game, id, "level", 1) > limit:
 			continue
 		out.append(id)
 	out.sort()
