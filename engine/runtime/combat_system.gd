@@ -51,29 +51,39 @@ static func stat(game, id: String, key: String) -> int:
 	return 12
 
 
-static func begin(game, id: String) -> void:
-	if id not in game.state.encountered:
-		game.state.encountered.append(id)
+## The fight's preparation (Alt Combat.i7x:106-216), before the creature's
+## encounter scene as in the original, which runs the PrepCombat before the
+## description: the fight's numbers, then the rules' `fight starts` (the fight's
+## bonuses, the original's start-of-fight plhitbonus, pldodgebonus ..., and numbers
+## that follow the game's mode, Hard Mode's level boost; `fight.no_surprise` stops a
+## first strike), then the creature's own `fight starts` (the original's PrepCombat:
+## its numbers for this fight, which may replace the rules' changes, and rolls its
+## encounter may read). The prepared fight is handed back and put aside until
+## `begin` takes it up, so the encounter itself plays outside the fight.
+static func prepare(game, id: String) -> Dictionary:
 	game.state.combat = {"creature": id, "hp": number(game, id, "hp", 12),
 		"maxhp": number(game, id, "hp", 12), "libido": number(game, id, "libido", 0),
 		"penalty": 0, "round": 1, "grappled": false, "result": "", "overrides": {}, "vars": {}}
-	if int(game.value("player.hp")) <= 0:
-		game.state.combat.result = "lost"
-		return
-	if int(game.state.combat.libido) >= 100:
-		game.state.combat.result = "won by seduction"
-		return
 	_weapon_values(game)
 	BodySystem.remember_strain(game, game.creature_field(id, "form", id))
-	# The rules' `fight starts`: the fight's bonuses (the original's start-of-fight
-	# plhitbonus, pldodgebonus ...) and numbers that follow the game's mode (Hard
-	# Mode's level boost); `fight.no_surprise` stops a first strike. Then the
-	# creature's own `fight starts` (the original's PrepCombat): its numbers for
-	# this fight, which may replace the rules' changes.
 	var rules := rules_id(game)
 	if rules != "":
 		_play(game, game.content.program("combat_rules:%s#fight starts" % rules))
 	_play(game, game.content.program(id + "#fight starts", "creature"))
+	var prepared: Dictionary = game.state.combat
+	game.state.combat = {}
+	return prepared
+
+
+## Starts the fight `prepare` made ready (prepares it now when none is given).
+static func begin(game, id: String, prepared: Dictionary = {}) -> void:
+	if id not in game.state.encountered:
+		game.state.encountered.append(id)
+	game.state.combat = prepared if str(prepared.get("creature", "")) == id else prepare(game, id)
+	if game.state.combat.result == "" and int(game.value("player.hp")) <= 0:
+		game.state.combat.result = "lost"
+	if game.state.combat.result == "" and int(game.state.combat.libido) >= 100:
+		game.state.combat.result = "won by seduction"
 	if game.state.combat.result != "":
 		return
 	# Fighting.i7x:73-88: an alert, agile creature can strike first.

@@ -1561,9 +1561,10 @@ func _find_fight_scenes(pids: Array) -> void:
 			_mark_fight_scenes(pid, 0)
 
 
-## A creature's encounter plays before its fight starts (the fight's numbers do
-## not exist yet), so `enemy.*` and `fight.*` cannot change there, nor in the
-## scenes it plays; the original's description that does so belongs in `fight starts:`.
+## A creature's encounter plays after its `fight starts` but outside the fight (the
+## prepared fight's numbers are put aside until the fight begins), so `enemy.*` and
+## `fight.*` cannot change there, nor in the scenes it plays; the original's
+## description that does so belongs in `fight starts:`.
 func _check_before_fight(pid: String, creature: String, depth: int, seen: Dictionary) -> void:
 	var prog := db.program(pid)
 	if prog == null or depth > 8 or seen.has(pid):
@@ -1581,7 +1582,7 @@ func _check_before_fight(pid: String, creature: String, depth: int, seen: Dictio
 				var what: String = path if fight_value else "'%s'" % str(ins.effect.op).replace("_", " ")
 				var where: String = "in the encounter of %s" % creature if depth == 0 else "in '%s', played by the encounter of %s" % [pid, creature]
 				var said: String = ("%s cannot change %s" if fight_value else "%s does nothing %s") % [what, where]
-				_warn(ins.line, "%s: an encounter plays before the fight starts. Do it in the creature's 'fight starts:'." % said)
+				_warn(ins.line, "%s: an encounter plays outside the fight. Do it in the creature's 'fight starts:'." % said)
 				_path = saved
 
 

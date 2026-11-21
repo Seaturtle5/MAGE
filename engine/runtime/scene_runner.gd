@@ -209,6 +209,10 @@ func in_situation() -> bool:
 		var f: Dictionary = frames[i]
 		if f.has("fight"):
 			return bool(f.fight.get("quiet", false))
+		if f.has("encountering"):
+			return bool(f.encountering.get("quiet", false))  # a fight being prepared
+		if f.kind == "encounter":
+			return false  # a creature's meeting, with its texts
 		if f.has("situation"):
 			return bool(f.situation)
 	return false
@@ -329,15 +333,17 @@ func run() -> void:
 			status = "continue"
 			return
 		if f.kind == "encounter":
-			# Steps: 0 shows the title and plays the creature's encounter as a scene
-			# (it may set values and flags, show pictures and break pages); 2 starts
-			# the fight; 1 is after the fight.
+			# Steps: 0 shows the title, prepares the fight (`fight starts`, the
+			# original's PrepCombat) and plays the creature's encounter as a scene
+			# (it may set values and flags, show pictures and break pages, and read
+			# what the preparation set); 2 starts the fight; 1 is after the fight.
 			if f.pc == 0:
 				f.pc = 2
 				VariantSystem.pick(game, f.creature, f.get("hunted", false))
 				BodySystem.remember_strain(game, game.creature_field(f.creature, "form", f.creature))
 				if f.get("title", false):
 					_encounter_title(f.creature)
+				f["prepared"] = CombatSystem.prepare(game, f.creature)
 				# A random meeting (not a hunt, not inside an event) can be avoided:
 				# the combat rules' `before random fight` may say `~ no fight`.
 				var avoid: Program = game.content.program("combat_rules:%s#before random fight" % CombatSystem.rules_id(game))
@@ -363,7 +369,9 @@ func run() -> void:
 					_pop()
 					continue
 				f["fight"] = {"creature": f.creature, "outcomes": {}, "after": 1}
-				CombatSystem.begin(game, f.creature)
+				var prepared: Dictionary = f.get("prepared", {})
+				f.erase("prepared")
+				CombatSystem.begin(game, f.creature, prepared)
 				if game.state.combat.result != "" or CombatSystem.auto_fight(game):
 					_finish_fight()
 					continue
@@ -560,13 +568,15 @@ func run() -> void:
 					# Second pass, after the creature's encounter scene: start the fight.
 					ins = f.encountering
 					f.erase("encountering")
+					var prepared: Dictionary = f.get("prepared", {})
+					f.erase("prepared")
 					if game.fight_cancelled:
 						game.fight_cancelled = false
 						StorySystem.set_away(game, false)
 						f.pc = ins.after
 						continue
 					f["fight"] = ins
-					CombatSystem.begin(game, ins.creature)
+					CombatSystem.begin(game, ins.creature, prepared)
 					if game.state.combat.result != "" or CombatSystem.auto_fight(game):
 						_finish_fight()
 						continue
@@ -605,10 +615,12 @@ func run() -> void:
 				else:
 					# `fight goblin (female):` meets that variant; otherwise one is picked.
 					VariantSystem.pick(game, ins.creature, false, ins.variant)
-				# The creature's encounter plays first, then this instruction runs again.
+				# The fight is prepared (`fight starts`, the original's PrepCombat), the
+				# creature's encounter plays, then this instruction runs again.
 				StorySystem.set_away(game, ins.get("away", false))  # `fight X away from home:`
 				f["encountering"] = ins
 				f.pc -= 1
+				f["prepared"] = CombatSystem.prepare(game, ins.creature)
 				if ins.get("quiet", false):
 					# `fight X quietly:` (the original's fights inside events): no encounter scene.
 					game.fight_cancelled = false
