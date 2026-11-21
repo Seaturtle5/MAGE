@@ -77,7 +77,7 @@ func emit(event: Dictionary) -> void:
 		var joins: bool = not output.is_empty() and output[-1].get("type") == "paragraph" and TextTemplate.continues(event.spans)
 		feedback.note_text(TextTemplate.plain(event.spans), joins)
 		if joins:
-			output[-1].spans = output[-1].spans + event.spans
+			output[-1].spans = TextTemplate.join(output[-1].spans, event.spans)
 			return
 	output.append(event)
 

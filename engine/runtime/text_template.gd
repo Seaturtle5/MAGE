@@ -237,13 +237,31 @@ static func _emit(spans: Array, text: String, style: Dictionary) -> void:
 	spans.append({"text": text, "bold": style.bold, "italic": style.italic, "class": style["class"]})
 
 
-## Plain text of rendered spans (for transcripts and tests).
 ## A prose line that starts with a punctuation mark (". Then she leaves.",
-## ", he adds", ".'") goes on with the paragraph before it: the sentence was split
-## by a condition. An ellipsis ("...") starts a paragraph of its own.
+## ", he adds", ".'") or a small letter ("can't resist as he picks you up") goes on
+## with the paragraph before it: the sentence was split by a condition. An ellipsis
+## ("...") starts a paragraph of its own.
 static func continues(spans: Array) -> bool:
 	var s := plain(spans)
-	return s != "" and ".,;:!?".contains(s[0]) and not s.begins_with("..")
+	if s == "" or s.begins_with(".."):
+		return false
+	return ".,;:!?".contains(s[0]) or _small_letter(s[0])
+
+
+## A paragraph and the rest of its sentence: a space before words, none before
+## punctuation.
+static func join(before: Array, after: Array) -> Array:
+	var a := plain(before)
+	if _small_letter(plain(after)[0]) and a != "" and not " \t\n-/(".contains(a[-1]):
+		return before + [{"text": " ", "bold": false, "italic": false, "class": ""}] + after
+	return before + after
+
+
+static func _small_letter(c: String) -> bool:
+	return c != c.to_upper() and c == c.to_lower()
+
+
+## Plain text of rendered spans (for transcripts and tests).
 
 
 static func plain(spans: Array) -> String:

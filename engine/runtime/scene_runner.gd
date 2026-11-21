@@ -1316,7 +1316,7 @@ func render_paragraphs(prog: Program, depth: int = 0, run_effects: bool = false)
 				if not ins.text.has("error"):
 					var spans: Array = game.render(ins.text)
 					if not paras.is_empty() and TextTemplate.continues(spans):
-						paras[-1] = paras[-1] + spans
+						paras[-1] = TextTemplate.join(paras[-1], spans)
 					else:
 						paras.append(spans)
 			"jump":
