@@ -19,6 +19,8 @@ extends RefCounted
 ## - `creature catgirl is banned` (the original's BannedStatus);
 ## - dangerous doors: `here.door_zone` (the original's marea of a visible dangerous door)
 ##   and a door's `going text:`, said when the player goes through it;
+## - `here.first_visit`: the player had never been at the place before this stay (the
+##   original's "unvisited" in a description), until they leave;
 ## - `random carried item used up by use` and `player has an item used up by use` (the
 ##   original's temporary grab objects);
 ## - characters changed in play: `~ character doctor_matt name "..."`, `~ character
@@ -34,7 +36,7 @@ const CANCELLED := "picking.cancelled"
 ## A creature's numbers a script can read: `strength of x.critter`.
 const READINGS := ["strength", "dexterity", "stamina", "perception", "intelligence", "charisma", "libido", "level", "zones"]
 ## Value paths this system answers.
-const PATHS := ["here.door_zone", "here.zone", "arrival.from", PICKING]
+const PATHS := ["here.door_zone", "here.zone", "here.first_visit", "arrival.from", PICKING]
 ## The parts the shift changes with their change texts, in the original's order
 ## (skin, face, ass and tail), before the breasts and the body.
 const SHIFT_FIRST := ["skin", "head", "ass", "tail", "back", "arms", "legs"]
@@ -474,6 +476,8 @@ static func value(game, path: String) -> Variant:
 			return door_zone(game)
 		"here.zone":
 			return game.zone_here()  # the zone exploring and hunting use here ("" when none)
+		"here.first_visit":
+			return Condition._truthy(game.state.values.get(path, false))  # set by Game.go_to
 		"arrival.from", PICKING:
 			return str(game.state.values.get(path, ""))
 	return null

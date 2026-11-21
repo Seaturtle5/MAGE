@@ -1852,6 +1852,10 @@ func go_to(place: String) -> void:
 		return
 	var from := state.location
 	state.location = place
+	# `here.first_visit`: the player had never been here before this stay (the original's
+	# "X is unvisited" in a place's description); it holds until they leave.
+	if from != place:
+		state.values["here.first_visit"] = not state.visited.has(place)
 	state.visited[place] = true
 	if not state.known.has(place):
 		set_value("player.score", int(value("player.score")) + 1)
