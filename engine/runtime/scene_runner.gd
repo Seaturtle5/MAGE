@@ -64,7 +64,10 @@ func start_event(event_id: String, preface: Array = [], situation: Variant = nul
 	var repeat: String = game.content.field_value(event_id, "repeat", "once")
 	if repeat == "once":
 		game._event(event_id).resolved = true
-	emit_title(game.content.field_value(event_id, "name", event_id))
+	# Titled by its `name:`; an unnamed event (most walk-in events) has no title of its
+	# own, as the original printed none, rather than showing its ID.
+	if game.content.typed_value("event", event_id, "name") != "":
+		emit_title(game.content.field_value(event_id, "name", event_id))
 	for e in preface:
 		game.emit(e)
 	start("%s#play" % event_id, {"event": event_id, "situation": bool(situation)})
@@ -1872,11 +1875,21 @@ func _walk(arg: String) -> bool:
 					game.notice("(first opening the %s)" % db.typed_value("door", door, "name", door).to_lower(), false)
 			if exit_target(parts[1]) == "":
 				return false
+			if status != "idle":
+				# Walking on from inside a scene (a leaving event's `~ continue moving`): the
+				# arrival event comes after the place's enter scene, as in the original, whose
+				# walk-in check ran after the move whatever "instead of going" rule allowed it.
+				frames.append({"kind": "arrival", "mode": "walk"})
+				game.go_to(exit_target(parts[1]))
+				return true
 			game.go_to(exit_target(parts[1]))
 			if status == "idle":
 				var ev := arrival_event("walk")
 				if ev != "":
 					start_event(ev, [], false)
+			else:
+				# The place's enter scene waits for the player: the arrival event comes after it.
+				frames.insert(0, {"kind": "arrival", "mode": "walk"})
 			return true
 	return false
 

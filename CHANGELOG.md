@@ -11,6 +11,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A feat's `flag: player.<value>` names a yes/no value that reads yes while the player has the feat, however it came (also in older saves); losing the feat sets it back to no.
 
 **Fixed**
+- An event without a `name:` plays without a title instead of showing its ID (most walk-in events); a walk-in event also comes up after a leaving event's `~ continue moving` and after the place's `enter:` scene waits for the player, as in the original.
 - The validator reports `X is here` when X is not a character (such a condition never held); a place is tested with `player is in <place>`.
 - `player is in an event` is the original's inasituation: true in events found by exploring, hunting or scavenging and in quiet fights, no longer in walk-in or other events.
 - A captivity keeps `captivity.struggle` and the free numbers (`segment`, `mod`, `mod2`, `counter`, `timer`) that a scene sets just before starting it; they were reset at the start, so a first stage, timer or head start was lost. They are still cleared when it ends.
