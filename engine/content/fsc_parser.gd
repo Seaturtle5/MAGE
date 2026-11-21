@@ -19,8 +19,9 @@ static var _field_re := RegEx.create_from_string("^([A-Za-z][A-Za-z0-9 _]*?)\\s*
 static var _choice_suffix_re := RegEx.create_from_string("\\s*\\[(if [^\\[\\]]+|then leave|always shown|not yet implemented|number -?\\d+ to -?\\d+)\\]\\s*$")
 ## "fight wolf:", "fight goblin (female):", and fights in a row: "fight leopardman 2 times:",
 ## "fight pink_gel, blue_gel, purple_gel:" (until one is lost or fled); "fight wolf away from
-## home:" meets the creature away from its usual place (`fight is away from home` in its texts).
-static var _fight_re := RegEx.create_from_string("^fight\\s+([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_]+)*)(?:\\s*\\(([^)]*)\\))?(?:\\s+(\\S+)\\s+times)?(\\s+away from home)?\\s*:$")
+## home:" meets the creature away from its usual place (`fight is away from home` in its texts);
+## "fight wolf quietly:" leaves out the creature's own texts (the original's fights inside events).
+static var _fight_re := RegEx.create_from_string("^fight\\s+([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_]+)*)(?:\\s*\\(([^)]*)\\))?(?:\\s+(\\S+)\\s+times)?(\\s+away from home)?(\\s+quietly)?\\s*:$")
 static var _outcome_re := RegEx.create_from_string("^(won|lost|fled|won by seduction|lost by submitting|ended)\\s*:$")
 ## "fight random in zoo, campus:" (a random creature of one of those zones, or of the zone a
 ## text value holds), optionally "N times".
@@ -355,6 +356,8 @@ class _ScriptParser:
 			node["times"] = m.get_string(3)
 		if m.get_string(4) != "":
 			node["away"] = true
+		if m.get_string(5) != "":
+			node["quiet"] = true
 		var next := peek()
 		if next == null or next.indent <= l.indent:
 			return node

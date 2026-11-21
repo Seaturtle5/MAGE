@@ -20,6 +20,7 @@ extends RefCounted
 ##             fights in a row add "creatures" (a list) or "times" (an expression),
 ##             and "each": index of the block played before each fight (-1 for none);
 ##             "away": true for `fight X away from home:`
+##             "quiet": true for `fight X quietly:` (no encounter, vore offer, loot, defeated or victory)
 ##   return    {}                          end of the program
 ##
 ## Compile errors are collected in `errors` as {"line", "message"}.
@@ -155,6 +156,8 @@ func _fight(n: Dictionary) -> void:
 		instr["zones"] = n.zones
 	if n.get("away", false):
 		instr["away"] = true  # `fight wolf away from home:` (StorySystem.away)
+	if n.get("quiet", false):
+		instr["quiet"] = true  # `fight wolf quietly:` (SceneRunner leaves out the creature's texts)
 	if n.has("creatures"):
 		instr["creatures"] = n.creatures
 	if n.has("times"):

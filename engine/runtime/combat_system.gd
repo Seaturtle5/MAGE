@@ -639,12 +639,13 @@ static func _aroused_out(game) -> bool:
 	return game.role_number("arousal") >= int(game.content.values[path].fight_max)
 
 
-static func aftermath(game, id: String, result: String) -> void:
+## `quiet` (a scene's `fight X quietly:`, the original's fights inside events): no loot.
+static func aftermath(game, id: String, result: String, quiet := false) -> void:
 	var level := number(game, id, "level", 1)
 	if result.begins_with("won"):
 		game.set_value("player.xp", int(game.value("player.xp")) + level * 2)
 		# A creature with trophies offers them instead (SceneRunner, after the fight).
-		if game.creature_field(id, "trophies") == "":
+		if game.creature_field(id, "trophies") == "" and not quiet:
 			drop_loot(game, id)
 	elif result.begins_with("lost"):
 		# Alt Combat.i7x:1448-1489: one infection with the creature's form, or

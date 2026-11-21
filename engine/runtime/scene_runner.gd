@@ -371,7 +371,7 @@ func run() -> void:
 		if f.kind == "combat_end":
 			# The frame goes first, so scenes the aftermath starts (a level up) play next.
 			frames.pop_back()
-			CombatSystem.aftermath(game, f.creature, f.result)
+			CombatSystem.aftermath(game, f.creature, f.result, f.get("quiet", false))
 			game.state.combat = {}
 			StorySystem.set_away(game, false)  # after the creature's victory or defeat text
 			continue
@@ -561,7 +561,8 @@ func run() -> void:
 					ins = ins.duplicate()
 					ins.creature = CombatSystem.draw(game, pool)
 					VariantSystem.pick(game, ins.creature)
-					_encounter_title(ins.creature)
+					if not ins.get("quiet", false):
+						_encounter_title(ins.creature)
 				elif "." in str(ins.creature):
 					# `fight picked.creature:`: the creature a value holds (the one `~ pick random
 					# creature` chose); with none, the scene goes on.
@@ -579,7 +580,11 @@ func run() -> void:
 				StorySystem.set_away(game, ins.get("away", false))  # `fight X away from home:`
 				f["encountering"] = ins
 				f.pc -= 1
-				_push_encounter(ins.creature)
+				if ins.get("quiet", false):
+					# `fight X quietly:` (the original's fights inside events): no encounter scene.
+					game.fight_cancelled = false
+				else:
+					_push_encounter(ins.creature)
 				continue
 			"return":
 				_pop()
@@ -1145,7 +1150,12 @@ func _finish_fight() -> void:
 		else:
 			f.erase("row")
 	f.erase("fight")
-	frames.append({"kind": "combat_end", "creature": ins.creature, "result": result, "outcomes": ins.outcomes, "after": ins.after})
+	var quiet: bool = ins.get("quiet", false)
+	frames.append({"kind": "combat_end", "creature": ins.creature, "result": result, "outcomes": ins.outcomes, "after": ins.after, "quiet": quiet})
+	if quiet:
+		# `fight X quietly:` (the original's inasituation): no trophies, vore offer,
+		# `defeated` or `victory`; the scene's own blocks tell what happens.
+		return
 	# Trophies the player may take one of, offered first (the original's trophy list).
 	var trophies: Array = CombatSystem.roll_trophies(game, ins.creature) if fallback == "won" else []
 	if fallback == "won":
@@ -2066,8 +2076,9 @@ func _explore_location(zone: String, bonus: int) -> bool:
 ## "~ pick random creature tagged feline nearby": a creature of the player's zone
 ## (or the named one), with the tag if given (on the creature or its form), the
 ## favored ones counted twice. With none there, the scene falls back to the
-## outside; "a creature is picked" is false when none can be found.
-func pick_creature(tag: String, zone: String, favoring: Array, with_outside: bool = false, meeting: bool = false) -> void:
+## outside; "a creature is picked" is false when none can be found. `infectious`
+## leaves out creatures with `infectious: no`.
+func pick_creature(tag: String, zone: String, favoring: Array, with_outside: bool = false, meeting: bool = false, infectious: bool = false) -> void:
 	game.state.values.erase("picked.creature")
 	if zone == "anywhere":
 		# Any infectious creature that lives somewhere and is not banned (the original's weak random infection).
@@ -2102,6 +2113,8 @@ func pick_creature(tag: String, zone: String, favoring: Array, with_outside: boo
 		for id: String in ids:
 			if tag != "" and tag not in CreatureChangeSystem.creature_tags(game, id) \
 					and tag not in CreatureChangeSystem.form_tags(game, game.content.typed_value("creature", id, "form", id)):
+				continue
+			if infectious and game.creature_field(id, "infectious", "yes") == "no":
 				continue
 			pool.append(id)
 			if id in favoring:
