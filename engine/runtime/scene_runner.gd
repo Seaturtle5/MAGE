@@ -32,14 +32,28 @@ func start(target: String, extra: Dictionary = {}) -> void:
 
 
 ## Programs started while the runner waits on the player (a choice, a page
-## break, a fight): they play when the current scene ends.
+## break, a fight): they play when the current scene ends, in the order asked.
 var _deferred: Array = []
+## Where the programs play_now starts during one step of a running scene go in the
+## stack (below the ones started earlier in that step), so they play in the order
+## asked, as the turn's hooks inside `~ spend 1 turn` must; -1 when none yet.
+var _now_base := -1
 
 
 ## Runs a program right away (for effects that trigger scenes during a turn).
 func play_now(pid: String) -> void:
 	if status in ["choice", "continue", "combat", "input"]:
 		_deferred.append(pid)  # not on top of the frame that waits for the player
+		return
+	if status == "running":
+		if _now_base < 0 or _now_base > frames.size():
+			_now_base = frames.size()
+		var before := frames.size()
+		_push(pid, {})
+		var added := frames.slice(before)
+		frames.resize(before)
+		for i in added.size():
+			frames.insert(_now_base + i, added[i])
 		return
 	_push(pid, {})
 	if status == "idle":
@@ -263,6 +277,7 @@ func run() -> void:
 	status = "running"
 	var guard := 0
 	while not frames.is_empty():
+		_now_base = -1  # a new step: what it starts goes on top again
 		guard += 1
 		if guard > 100000:
 			game.warn("Scene runner stopped: too many steps (a loop in content?)")
@@ -638,8 +653,9 @@ func run() -> void:
 		status = "ended"  # the epilogue has played; nothing more happens
 		return
 	if not _deferred.is_empty():
-		for pid in _deferred:
-			_push(pid, {})
+		# The first asked plays first: pushed last, on top.
+		for i in range(_deferred.size() - 1, -1, -1):
+			_push(str(_deferred[i]), {})
 		_deferred.clear()
 		run()
 		return

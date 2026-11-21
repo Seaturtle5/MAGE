@@ -12,6 +12,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A hook `on: instead of defeated` plays in place of a beaten creature's `defeated` scene and the vore offer after a won fight that is not quiet (a companion eating the foe); `enemy is unique` tells a unique creature.
 
 **Fixed**
+- Scenes started together during a running scene (the turn's meters, conditions and hooks inside `~ spend 1 turn`) and those waiting while the player chooses play in the order they were started (hooks in pack load order); they played in reverse, so a later hook's change could be undone by an earlier one.
 - An event without a `name:` plays without a title instead of showing its ID (most walk-in events); a walk-in event also comes up after a leaving event's `~ continue moving` and after the place's `enter:` scene waits for the player, as in the original.
 - The validator reports `X is here` when X is not a character (such a condition never held); a place is tested with `player is in <place>`.
 - `player is in an event` is the original's inasituation: true in events found by exploring, hunting or scavenging and in quiet fights, no longer in walk-in or other events.
