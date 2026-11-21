@@ -2034,7 +2034,7 @@ func _check_path(path: String, line: int) -> void:
 		_reads[path] = [_path, line]
 	if db.values.has(path) or path in ["game.turn", "game.debug", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
 			"smell.thing", "smell.kind", "notes.count", "date.year", "date.month", "date.day", "note.year", "note.month", "note.day", "note.number",
-			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds"]:
+			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total"]:
 		return
 	for m in db.all_of("meter"):
 		if db.typed_value("meter", m, "value") == path:

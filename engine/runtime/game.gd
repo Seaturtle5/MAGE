@@ -765,6 +765,10 @@ func skill_check(stat: String, target: int) -> bool:
 func roll_check(label: String, bonus: int, target: int, stat: String = "") -> bool:
 	var roll := rng.range_int(1, 20)
 	var ok := roll + bonus >= target
+	# The last roll stays readable for tiers compared against the same throw
+	# (the original's "if diceroll > 19 ... else if diceroll > 15").
+	state.values["check.roll"] = roll
+	state.values["check.total"] = roll + bonus
 	emit({"type": "roll", "stat": stat, "roll": roll, "bonus": bonus, "target": target, "success": ok,
 		"text": "%s %d %+d = %d against %d: %s" % [label + " check: rolled" if label != "" else "Rolled", roll, bonus, roll + bonus, target, "success" if ok else "failure"]})
 	return ok

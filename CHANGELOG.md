@@ -11,6 +11,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A feat's `flag: player.<value>` names a yes/no value that reads yes while the player has the feat, however it came (also in older saves); losing the feat sets it back to no.
 - A hook `on: instead of defeated` plays in place of a beaten creature's `defeated` scene and the vore offer after a won fight that is not quiet (a companion eating the foe); `enemy is unique` tells a unique creature.
 - `here.first_visit` holds while the player stays at a place they had never been to before, until they leave, so a description can greet a first visit differently.
+- After any visible check, `check.roll` is its d20 and `check.total` the roll plus the bonus, so tiers can read the same throw (`else if check.total > 15:`) instead of rolling again.
 
 **Fixed**
 - Scenes started together during a running scene (the turn's meters, conditions and hooks inside `~ spend 1 turn`) and those waiting while the player chooses play in the order they were started (hooks in pack load order); they played in reverse, so a later hook's change could be undone by an earlier one.
