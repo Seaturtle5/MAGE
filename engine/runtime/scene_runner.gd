@@ -1206,6 +1206,15 @@ func _finish_fight() -> void:
 	# Trophies the player may take one of, offered first (the original's trophy list).
 	var trophies: Array = CombatSystem.roll_trophies(game, ins.creature) if fallback == "won" else []
 	if fallback == "won":
+		# A hook `instead of defeated` whose `when:` holds (a companion eating the beaten
+		# foe) takes the place of the vore offer, the combat rules' `before aftermath` and
+		# the creature's `defeated` scene; the trophies are still offered first.
+		var instead: String = game.hook_instead("instead of defeated")
+		if instead != "":
+			_push_if(instead)
+			if not trophies.is_empty():
+				frames.append({"kind": "trophy_choice", "items": trophies})
+			return
 		# A beaten creature may be consumed or unbirthed instead (VoreSystem): the
 		# offer comes before the creature's `defeated` scene, which it may replace.
 		var offer := VoreSystem.offers(game, ins.creature, result)

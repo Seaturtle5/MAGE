@@ -618,6 +618,8 @@ func adjective(who: String, adj: String) -> bool:
 			return adj.substr(8) in content.list_field(state.location, "flags")
 		if adj == "explorable":
 			return zone_here() != ""
+	if content.has(who, "creature") and adj == "unique":
+		return creature_field(who, "unique", "no") == "yes"  # "enemy is unique" (the original's enemy type 1 or 2)
 	if content.has(who, "creature") and (adj in CREATURE_SEXES or adj.begins_with("variant ")):
 		# A creature's sex follows its gender (that of the variant met this time).
 		if adj.begins_with("variant "):
@@ -1950,7 +1952,7 @@ func pass_turn() -> void:
 ## The moments hooks can run at (`on:` of a hook).
 const HOOK_MOMENTS := ["each turn", "day starts", "night starts", "captivity starts", "captivity round", "after sex", "player hits",
 	"after resting", "instead of resting", "game starts", "while travelling", "infection", "player's turn", "after import",
-	"arriving", "hunting", "instead of birth", "instead of child", "after birth"]
+	"arriving", "hunting", "instead of birth", "instead of child", "after birth", "instead of defeated"]
 ## Moments about one character: "instead of talking to adam", "instead of sex with adam".
 const HOOK_CHARACTER_MOMENTS := ["instead of talking to ", "instead of sex with "]
 ## Moments about one item: "after using water_bottle" (a use that was not cancelled),

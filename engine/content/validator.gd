@@ -2237,9 +2237,11 @@ func _check_condition(c: Dictionary, line: int, owner: String) -> void:
 					_err(line, "Use 'captivity is ending' (after ~ end captivity or ~ escape captivity).")
 				return
 			if c.who == "enemy":
-				if not (c.adjective in Game.CREATURE_SEXES or db.has(c.adjective, "creature")):
-					_err(line, "Use 'enemy is male/female/herm/neuter', 'enemy is <creature>' or 'enemy is tagged <tag>'.")
+				if not (c.adjective in Game.CREATURE_SEXES or c.adjective == "unique" or db.has(c.adjective, "creature")):
+					_err(line, "Use 'enemy is male/female/herm/neuter', 'enemy is unique', 'enemy is <creature>' or 'enemy is tagged <tag>'.")
 				return  # the creature being fought: "enemy is female", "enemy is bald_eagle"
+			if db.has(c.who, "creature") and c.adjective == "unique":
+				return
 			if db.has(c.who, "creature") and (c.adjective in Game.CREATURE_SEXES or c.adjective.begins_with("variant ")):
 				if c.adjective.begins_with("variant ") and c.adjective.substr(8) not in VariantSystem.variants(db, c.who):
 					_err(line, "%s has no variant '%s'.%s" % [c.who, c.adjective.substr(8), _variant_list(c.who)])
