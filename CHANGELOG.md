@@ -16,6 +16,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A prose line that starts with a small letter goes on with the paragraph before it (with a space), as one starting with a punctuation mark does: a sentence split by a condition no longer breaks into two paragraphs.
 - The validator checks every way an event is found: the places of `walking into` and `travelling to` were not checked when the event could also be found by exploring.
 - `~ pick random creature ...` picks the zone's creatures of any level and time of day, as the original's picks did; only `as a meeting` keeps the level limit and the time of day of random meetings. Bans and wards still hold.
+- `-> end` in an ending's `play` ends only that ending; the epilogue goes on with the next ending (it stopped the whole epilogue, so no later ending was told).
 
 ## 1.0.2 (2026-11-21)
 

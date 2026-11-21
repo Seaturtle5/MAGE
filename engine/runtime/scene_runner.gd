@@ -658,7 +658,10 @@ func _pop() -> void:
 func _goto(target: String) -> void:
 	match target:
 		"end":
-			frames.clear()
+			# Ends the scene and what played it; in the epilogue only the ending playing
+			# now (the original's "make no decision" in an ending rule), not the epilogue.
+			while not frames.is_empty() and frames[-1].kind != "epilogue":
+				frames.pop_back()
 		"back":
 			while not frames.is_empty() and frames[-1].kind not in ["menu", "collection"]:
 				frames.pop_back()
