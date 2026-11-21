@@ -465,30 +465,30 @@ func _check_world() -> void:
 		_check_outcome_list(d)
 		var found := ContentDB.found_by(db.typed_value("event", id, "found by"))
 		var found_line: int = d.fields["found by"].line if d.fields.has("found by") else d.line
+		# Each way is checked, also when an event is found more than one way.
+		for zone in found.zones:
+			if not db.has(zone, "zone"):
+				_err(found_line, "Zone '%s' does not exist.%s" % [zone, _suggest(zone, _ids("zone"))])
+		if not (found.walking.is_empty() and found.travelling.is_empty()):
+			for place: String in found.walking + found.travelling:
+				if StorySystem.area_of(place) != "":
+					StorySystem.check_area(self, StorySystem.area_of(place), found_line)  # "any place in junkyard"
+				else:
+					_need(place, "location", found_line)
+			for place: String in found.travelling:
+				if StorySystem.area_of(place) == "" and "fast travel" not in db.list_field(place, "flags"):
+					_warn(found_line, "'%s' is not a fast-travel point, so nobody travels to it; use 'walking into'." % place)
+			if d.fields.has("chance") and not RegEx.create_from_string("^\\d+%?$").search(d.fields.chance.value):
+				_err(d.fields.chance.line, "An arrival event's chance is a percentage, such as 40%.")
+			for f in ["priority", "cooldown"]:
+				if d.fields.has(f) and not d.fields[f].value.is_valid_int():
+					_err(d.fields[f].line, "%s must be a whole number." % f.capitalize())
+		if not found.leaving.is_empty():
+			for pair in found.leaving:
+				_need(pair[0], "location", found_line)
+				if pair[1] not in ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest", "up", "down", "inside", "outside"]:
+					_err(found_line, "'%s' is not a direction." % pair[1])
 		match found.form:
-			"zones":
-				for zone in found.zones:
-					if not db.has(zone, "zone"):
-						_err(found_line, "Zone '%s' does not exist.%s" % [zone, _suggest(zone, _ids("zone"))])
-			"arrival":
-				for place: String in found.walking + found.travelling:
-					if StorySystem.area_of(place) != "":
-						StorySystem.check_area(self, StorySystem.area_of(place), found_line)  # "any place in junkyard"
-					else:
-						_need(place, "location", found_line)
-				for place: String in found.travelling:
-					if StorySystem.area_of(place) == "" and "fast travel" not in db.list_field(place, "flags"):
-						_warn(found_line, "'%s' is not a fast-travel point, so nobody travels to it; use 'walking into'." % place)
-				if d.fields.has("chance") and not RegEx.create_from_string("^\\d+%?$").search(d.fields.chance.value):
-					_err(d.fields.chance.line, "An arrival event's chance is a percentage, such as 40%.")
-				for f in ["priority", "cooldown"]:
-					if d.fields.has(f) and not d.fields[f].value.is_valid_int():
-						_err(d.fields[f].line, "%s must be a whole number." % f.capitalize())
-			"leaving":
-				for pair in found.leaving:
-					_need(pair[0], "location", found_line)
-					if pair[1] not in ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest", "up", "down", "inside", "outside"]:
-						_err(found_line, "'%s' is not a direction." % pair[1])
 			"pending":
 				_warn(found_line, "'found by: %s' is part of the format but not run by the engine yet; the event is only started by other content." % db.typed_value("event", id, "found by"))
 			"unknown":

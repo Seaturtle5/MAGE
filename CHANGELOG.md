@@ -4,6 +4,9 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+**Fixed**
+- The validator checks every way an event is found: the places of `walking into` and `travelling to` were not checked when the event could also be found by exploring.
+
 ## 1.0.2 (2026-11-21)
 
 **New**
