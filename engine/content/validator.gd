@@ -2256,6 +2256,10 @@ func _check_condition(c: Dictionary, line: int, owner: String) -> void:
 				if c.adjective not in ["locked", "unlocked"]:
 					_err(line, "A door is 'locked' or 'unlocked': '%s is %s'." % [c.who, c.adjective])
 				return
+			if c.adjective == "here" and c.who != "player" and not db.has(c.who, "character"):
+				# Only characters are somewhere; a thing of the place is never "here" (use 'player is in <place>').
+				_err(line, "'%s is here' needs a character, but %s is not one; for a place use 'player is in <place>'.%s" % [c.who, c.who, _suggest(c.who, _ids("character"))])
+				return
 			if c.adjective == "ready" and not db.has(c.who, "event"):
 				_err(line, "'%s is ready' tests an event's requirements, but %s is not an event." % [c.who, c.who])
 				return

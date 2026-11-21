@@ -11,6 +11,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A feat's `flag: player.<value>` names a yes/no value that reads yes while the player has the feat, however it came (also in older saves); losing the feat sets it back to no.
 
 **Fixed**
+- The validator reports `X is here` when X is not a character (such a condition never held); a place is tested with `player is in <place>`.
 - `player is in an event` is the original's inasituation: true in events found by exploring, hunting or scavenging and in quiet fights, no longer in walk-in or other events.
 - A captivity keeps `captivity.struggle` and the free numbers (`segment`, `mod`, `mod2`, `counter`, `timer`) that a scene sets just before starting it; they were reset at the start, so a first stage, timer or head start was lost. They are still cleared when it ends.
 - A prose line that starts with a small letter goes on with the paragraph before it (with a space), as one starting with a punctuation mark does: a sentence split by a condition no longer breaks into two paragraphs.
