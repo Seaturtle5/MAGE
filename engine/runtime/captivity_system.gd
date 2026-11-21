@@ -7,7 +7,9 @@ extends RefCounted
 ## each step; the engine runs the rounds, keeps the shared numbers and shows
 ## the menu and status line. A scene starts one with `play <id>` or `-> <id>`.
 ##
-## Values (reset when a captivity starts and ends):
+## Values (reset when a captivity ends; when one starts, all but the numbers a
+## scene may set just before it, `struggle` and the free numbers, as the
+## original's "now boundsegment is 1" before its loop):
 ##   captivity.lust      lust toward a climax (starts at the player's libido)
 ##   captivity.struggle  struggle progress; reaching `escape at` frees the player
 ##   captivity.round     rounds so far
@@ -36,8 +38,15 @@ static func reset(game) -> void:
 		game.state.values.erase("captivity." + v)
 
 
+## The numbers a scene may set before it starts a captivity (a first stage, a
+## timer, a head start); they are cleared when a captivity ends.
+const PRESET := ["struggle", "segment", "mod", "mod2", "counter", "timer"]
+
+
 static func begin(game, id: String) -> void:
-	reset(game)
+	for v in VALUES + ["recover_chance"]:
+		if v not in PRESET:
+			game.state.values.erase("captivity." + v)
 	game.state.values["captivity.lust"] = game.role_number("arousal")
 	game.state.values["captivity.recover_chance"] = -1
 	game.captivity_exit = ""
