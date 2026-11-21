@@ -1926,7 +1926,7 @@ func _check_effect(e: Dictionary, line: int, owner: String) -> void:
 		"move", "lives_at":
 			if e.who != "player":
 				_need(e.who, "character", line)
-			if not (e.op == "move" and e.who != "player" and e.place == "nowhere"):
+			if not (e.op == "move" and e.who != "player" and e.place in ["nowhere", "player"]):
 				_need(e.place, "location", line)
 		"infect", "transform":
 			if e.has("form_path"):

@@ -740,7 +740,9 @@ func where(who: String) -> String:
 	if who == "player" or who in state.companions:
 		return state.location  # companions follow the player
 	if state.char_location.has(who):
-		return state.char_location[who]
+		# `~ move X to player`: the character goes along with the player wherever they
+		# go (the original's every-turn "now X is in the location of Player").
+		return state.location if state.char_location[who] == "player" else state.char_location[who]
 	return state.residence.get(who, content.field_value(who, "lives at"))
 
 
