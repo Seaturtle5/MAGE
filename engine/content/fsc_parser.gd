@@ -20,12 +20,14 @@ static var _choice_suffix_re := RegEx.create_from_string("\\s*\\[(if [^\\[\\]]+|
 ## "fight wolf:", "fight goblin (female):", and fights in a row: "fight leopardman 2 times:",
 ## "fight pink_gel, blue_gel, purple_gel:" (until one is lost or fled); "fight wolf away from
 ## home:" meets the creature away from its usual place (`fight is away from home` in its texts);
-## "fight wolf quietly:" leaves out the creature's own texts (the original's fights inside events).
-static var _fight_re := RegEx.create_from_string("^fight\\s+([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_]+)*)(?:\\s*\\(([^)]*)\\))?(?:\\s+(\\S+)\\s+times)?(\\s+away from home)?(\\s+quietly)?\\s*:$")
+## "fight wolf quietly:" leaves out the creature's own texts (the original's fights inside events);
+## "fight wolf with its texts:" keeps them in an event found by exploring, hunting or scavenging,
+## where fights are otherwise quiet.
+static var _fight_re := RegEx.create_from_string("^fight\\s+([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_]+)*)(?:\\s*\\(([^)]*)\\))?(?:\\s+(\\S+)\\s+times)?(\\s+away from home)?(\\s+quietly|\\s+with its texts)?\\s*:$")
 static var _outcome_re := RegEx.create_from_string("^(won|lost|fled|won by seduction|lost by submitting|ended)\\s*:$")
 ## "fight random in zoo, campus:" (a random creature of one of those zones, or of the zone a
 ## text value holds), optionally "N times".
-static var _fight_zone_re := RegEx.create_from_string("^fight random in ([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_.]+)*)(?:\\s+(\\S+)\\s+times)?\\s*:$")
+static var _fight_zone_re := RegEx.create_from_string("^fight random in ([a-z0-9_.]+(?:\\s*,\\s*[a-z0-9_.]+)*)(?:\\s+(\\S+)\\s+times)?(\\s+quietly|\\s+with its texts)?\\s*:$")
 
 
 ## One physical line of a file.
@@ -339,7 +341,7 @@ class _ScriptParser:
 		var zm := FscParser._fight_zone_re.search(l.text)
 		if zm != null:
 			# The zones of "fight random in zoo, campus:" (FightControlSystem.random_zone).
-			m = FscParser._fight_re.search("fight random%s:" % ((" %s times" % zm.get_string(2)) if zm.get_string(2) != "" else ""))
+			m = FscParser._fight_re.search("fight random%s%s:" % [(" %s times" % zm.get_string(2)) if zm.get_string(2) != "" else "", zm.get_string(3)])
 		if m == null:
 			result.error(l.number, "A fight must look like 'fight creature_id:' or 'fight creature_id (variant):'.")
 			children(l)
@@ -356,8 +358,10 @@ class _ScriptParser:
 			node["times"] = m.get_string(3)
 		if m.get_string(4) != "":
 			node["away"] = true
-		if m.get_string(5) != "":
+		if m.get_string(5).strip_edges() == "quietly":
 			node["quiet"] = true
+		elif m.get_string(5) != "":
+			node["texts"] = true  # `fight wolf with its texts:`
 		var next := peek()
 		if next == null or next.indent <= l.indent:
 			return node

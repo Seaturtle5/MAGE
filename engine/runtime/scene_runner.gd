@@ -53,7 +53,13 @@ func play_now(pid: String) -> void:
 
 ## Starts an event. `preface` holds output events (text, rolls) that led to
 ## it; they are shown under the event's title instead of on a page before it.
-func start_event(event_id: String, preface: Array = []) -> void:
+## `situation`: the event plays in a situation (in_situation), as one found by
+## exploring, hunting or scavenging does; left out (a test or debug start), it is
+## one when the event can be found by exploring or scavenging.
+func start_event(event_id: String, preface: Array = [], situation: Variant = null) -> void:
+	if situation == null:
+		var found := WorldSystem.event_found(game, event_id)
+		situation = found.exploring or found.scavenging
 	game._event(event_id).last_turn = game.state.turn
 	var repeat: String = game.content.field_value(event_id, "repeat", "once")
 	if repeat == "once":
@@ -61,7 +67,7 @@ func start_event(event_id: String, preface: Array = []) -> void:
 	emit_title(game.content.field_value(event_id, "name", event_id))
 	for e in preface:
 		game.emit(e)
-	start("%s#play" % event_id, {"event": event_id})
+	start("%s#play" % event_id, {"event": event_id, "situation": bool(situation)})
 
 
 func emit_title(text: String, character: String = "", image: String = "", creature: String = "") -> void:
@@ -72,6 +78,8 @@ func emit_title(text: String, character: String = "", image: String = "", creatu
 func _push(target: String, extra: Dictionary) -> void:
 	if game.content.menus.has(target):
 		frames.append({"kind": "menu", "id": target, "then_leave": false, "fresh": true})
+		if extra.has("situation"):
+			frames[-1]["situation"] = extra.situation  # `-> menu` from an event in a situation
 		return
 	if game.content.has(target, "collection") and game.content.program(target) == null:
 		frames.append({"kind": "collection", "id": target})  # its list (CollectionSystem)
@@ -166,11 +174,12 @@ func start_birth(litter: int) -> void:
 			game.output.resize(before)
 
 
-## Plays a creature's encounter field as a scene, if it has one.
+## Plays a creature's encounter field as a scene, if it has one (outside a
+## situation: a fight that shows the creature's texts is not quiet).
 func _push_encounter(creature: String) -> void:
 	game.fight_cancelled = false  # only the encounter that is about to play can call off its fight
 	if game.content.program(creature + "#encounter") != null:
-		frames.append({"kind": "script", "pid": creature + "#encounter", "pc": 0})
+		frames.append({"kind": "script", "pid": creature + "#encounter", "pc": 0, "situation": false})
 
 
 ## The creature whose meeting is under way (its encounter scene or fight), or "".
@@ -189,6 +198,20 @@ func current_event() -> String:
 		if frames[i].has("event"):
 			return frames[i].event
 	return ""
+
+
+## The original's inasituation (`player is in an event`): an event found by
+## exploring, hunting or scavenging is playing, with everything it plays, or a
+## quiet fight is going on. Fights in a situation are quiet; a fight `with its
+## texts` and the creature's own scenes of such a fight are outside it.
+func in_situation() -> bool:
+	for i in range(frames.size() - 1, -1, -1):
+		var f: Dictionary = frames[i]
+		if f.has("fight"):
+			return bool(f.fight.get("quiet", false))
+		if f.has("situation"):
+			return bool(f.situation)
+	return false
 
 
 # --- Running ----------------------------------------------------------------
@@ -551,10 +574,16 @@ func run() -> void:
 						return
 					status = "combat"
 					return
+				if not ins.get("quiet", false) and not ins.get("texts", false) and in_situation():
+					# In a situation (an event found by exploring, hunting or scavenging) every
+					# fight is quiet, as with `fight X quietly:`; `with its texts` keeps them.
+					ins = ins.duplicate()
+					ins["quiet"] = true
 				if ins.creature == "random":
-					# The original's plain Fight: a random creature of this zone (or of a named one).
+					# The original's plain Fight: a random creature of this zone (or of a named one);
+					# in a quiet one (a situation) banned creatures can come up too (Fighting.i7x:31).
 					var zone: String = FightControlSystem.random_zone(game, ins)
-					var pool := encounter_pool("outside" if zone in ["", "none"] else zone)
+					var pool := encounter_pool("outside" if zone in ["", "none"] else zone, false, ins.get("quiet", false))
 					if pool.is_empty():
 						f.pc = ins.after
 						continue
@@ -637,7 +666,7 @@ func _goto(target: String) -> void:
 			var extra := {}
 			if not frames.is_empty() and frames[-1].kind == "script":
 				var f: Dictionary = frames.pop_back()
-				for k in ["event", "refund", "used"]:
+				for k in ["event", "situation", "refund", "used"]:
 					if f.has(k):
 						extra[k] = f[k]
 			_push(target, extra)
@@ -1170,7 +1199,7 @@ func _finish_fight() -> void:
 			return
 	var field := "defeated" if fallback == "won" else "victory" if fallback == "lost" else ""
 	if field != "" and game.content.program(ins.creature + "#" + field) != null:
-		_push(ins.creature + "#" + field, {"aftermath": field == "defeated"})
+		_push(ins.creature + "#" + field, {"aftermath": field == "defeated", "situation": false})
 		# The combat rules' `before aftermath` plays after the trophies and before the beaten
 		# creature's scene, and may leave that scene out (`~ no aftermath`).
 		if field == "defeated":
@@ -1690,7 +1719,7 @@ func _explore(loc: String, zone: String = "") -> bool:
 		return true
 	var candidates := explore_events(zone)
 	if not candidates.is_empty() and game.rng.range_int(1, 20) < bonus + 8:
-		start_event(candidates[game.rng.range_int(0, candidates.size() - 1)])
+		start_event(candidates[game.rng.range_int(0, candidates.size() - 1)], [], true)
 		return true
 	if not room_first and _explore_location(zone, bonus):
 		return true
@@ -1764,7 +1793,7 @@ func _hunt_name(text: String, zone: String) -> bool:
 	# The search and its roll belong on the event's page.
 	var preface: Array = game.output.slice(first)
 	game.output.resize(first)
-	start_event(found.id, preface)
+	start_event(found.id, preface, true)
 	return true
 
 
@@ -1832,7 +1861,7 @@ func _walk(arg: String) -> bool:
 			if status == "idle":
 				var ev := arrival_event("walk")
 				if ev != "":
-					start_event(ev)
+					start_event(ev, [], false)
 			return true
 	return false
 
@@ -1990,7 +2019,7 @@ func _scavenge(loc: String) -> bool:
 	# The search and its roll belong on the event's page.
 	var preface: Array = game.output.slice(first)
 	game.output.resize(first)
-	start_event(ev, preface)
+	start_event(ev, preface, true)
 	return true
 
 
@@ -2133,8 +2162,10 @@ func pick_creature(tag: String, zone: String, favoring: Array, with_outside: boo
 ## Creatures that can be met in a zone. Banned creatures are never met;
 ## warded ones only when `hunted` (the player hunts for that creature). The
 ## combat rules' `level limit` holds for random meetings only: a creature of
-## any level can be hunted for.
-func encounter_pool(zone: String, hunted: bool = false) -> Array:
+## any level can be hunted for. `banned_too`: banned creatures are met as well
+## by their own tags (a random fight in a situation, Fighting.i7x:31); wards still
+## keep them out, and so do variant filters.
+func encounter_pool(zone: String, hunted: bool = false, banned_too: bool = false) -> Array:
 	var out: Array = []
 	var limit := CombatSystem.level_limit(game)  # combat rules' `level limit`
 	for id in game.content.all_of("creature"):
@@ -2142,6 +2173,8 @@ func encounter_pool(zone: String, hunted: bool = false) -> Array:
 			continue
 		# Variants answer for their own filters (a goblin with banned males is met as a female).
 		var skip := VariantSystem.all_filters(game.content, id)
+		if banned_too:
+			skip = skip + game.settings.banned
 		if game.filter_block(CreatureChangeSystem.creature_tags(game, id).filter(func(t): return t not in skip), hunted) != "":
 			continue
 		if not VariantSystem.meetable(game, id, hunted):

@@ -619,8 +619,9 @@ func adjective(who: String, adj: String) -> bool:
 			# The original's MalePreferred etc. (Feats.i7x): the gender-preference feats.
 			return who == "player" and BodySystem._prefers(self, adj.get_slice(" ", 0))
 		"in an event":
-			# The original's inasituation: an event is running (a fight it started included).
-			return who == "player" and runner.current_event() != ""
+			# The original's inasituation: an event found by exploring, hunting or scavenging
+			# is playing, or a quiet fight is going on (SceneRunner.in_situation).
+			return who == "player" and runner.in_situation()
 		"pregnant":
 			# Carrying a child now (PregnancySystem; the original's impreg_now).
 			return who == "player" and PregnancySystem.gestation(self) > 0

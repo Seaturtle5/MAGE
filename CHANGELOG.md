@@ -7,8 +7,10 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 **New**
 - `fight X quietly:` leaves out the creature's own texts (encounter, vore offer, trophies and loot, `defeated` and `victory`), as fights inside the original's events did; the scene's own blocks tell what happens.
 - `~ pick random infectious creature ...` leaves out creatures with `infectious: no`.
+- Events found by exploring, hunting or scavenging play in a situation, as in the original: every fight in them (also in scenes they play) is quiet as with `quietly`, and a random fight there can meet banned creatures; `fight X with its texts:` keeps the creature's texts.
 
 **Fixed**
+- `player is in an event` is the original's inasituation: true in events found by exploring, hunting or scavenging and in quiet fights, no longer in walk-in or other events.
 - A captivity keeps `captivity.struggle` and the free numbers (`segment`, `mod`, `mod2`, `counter`, `timer`) that a scene sets just before starting it; they were reset at the start, so a first stage, timer or head start was lost. They are still cleared when it ends.
 - A prose line that starts with a small letter goes on with the paragraph before it (with a space), as one starting with a punctuation mark does: a sentence split by a condition no longer breaks into two paragraphs.
 - The validator checks every way an event is found: the places of `walking into` and `travelling to` were not checked when the event could also be found by exploring.
