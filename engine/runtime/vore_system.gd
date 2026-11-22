@@ -167,6 +167,10 @@ static func absorb_stat(game, quiet: bool) -> void:
 ## Infection with the creature being fought now (its form, or its cross infection).
 static func infect_enemy(game) -> void:
 	var creature: String = game.current_creature()
+	# A scene of this fight may name another creature to infect as (the original's
+	# setmonster in a meal's scene), or none.
+	if not game.state.combat.is_empty() and game.state.combat.has("infects_as"):
+		creature = str(game.state.combat.infects_as)
 	var form: String = game.creature_field(creature, "form", "") if creature != "" else ""
 	if form != "" and game.creature_field(creature, "infectious", "yes") != "no":
 		BodySystem.infect(game, form)

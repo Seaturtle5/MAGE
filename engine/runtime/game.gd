@@ -1032,6 +1032,17 @@ func self_description() -> PackedStringArray:
 	return out
 
 
+## The creature whose strain a form is: the creature of that ID, else the first whose
+## `form` is it ("" when none; the original's setmonster by strain name).
+func creature_of_form(form: String) -> String:
+	if form == "" or content.has(form, "creature"):
+		return form
+	for id: String in content.all_of("creature"):
+		if creature_field(id, "form", id) == form:
+			return id
+	return ""
+
+
 ## The creature being fought, else one a scene picked, else the one met last.
 func current_creature() -> String:
 	var id: String = str(state.combat.get("creature", "")) if not state.combat.is_empty() else ""
@@ -1439,9 +1450,10 @@ func apply(e: Dictionary) -> void:
 		"condition":
 			start_condition(e.condition, e.turns, quiet)
 		"infects_as":
-			# Only during a fight's scenes: the loss infection uses this creature.
+			# Only during a fight's scenes: the loss infection (and a meal's, `~ infect
+			# enemy`) uses this creature; `player head` names the creature of that part's strain.
 			if not state.combat.is_empty():
-				state.combat["infects_as"] = e.creature
+				state.combat["infects_as"] = e.creature if e.get("part", "") == "" else creature_of_form(part_form("player", e.part))
 		"pick":
 			runner.pick_creature(e.tag, e.zone, e.favoring, e.get("with_outside", false), e.get("meeting", false), e.get("infectious", false))
 			var picked := str(state.values.get("picked.creature", ""))

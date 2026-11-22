@@ -162,6 +162,8 @@ static var _rules: Array = [
 	["transform_part", RegEx.create_from_string("^transform (head|face|torso|body|back|arms|legs|ass|tail|cock|cunt|skin) into ([a-z_][a-z0-9_]*(?:\\.[a-z0-9_]+)*)$")],
 	["sex", RegEx.create_from_string("^sex (\\w+) receives (\\w+) from (\\w+)$")],
 	["infects_as", RegEx.create_from_string("^this fight infects as (\\w+)$")],
+	# The strain one of the player's parts has (the original's setmonster "[FaceName of Player]").
+	["infects_as_part", RegEx.create_from_string("^this fight infects as player (head|face|torso|body|skin|tail|cock|cunt)$")],
 	["no_infection", RegEx.create_from_string("^this fight does not infect$")],
 	["ending", RegEx.create_from_string("^ending (\\w+)$")],
 	# Endings (EndingSystem): mark one, what happened to the player, details for later endings.
@@ -565,6 +567,8 @@ static func _match(s: String) -> Dictionary:
 				return {"op": "sex", "taker": m.get_string(1), "act": m.get_string(2), "giver": m.get_string(3)}
 			"infects_as":
 				return {"op": "infects_as", "creature": m.get_string(1)}
+			"infects_as_part":
+				return {"op": "infects_as", "creature": "", "part": {"body": "torso", "face": "head"}.get(m.get_string(1), m.get_string(1))}
 			"no_infection":
 				return {"op": "infects_as", "creature": ""}
 			"ending":

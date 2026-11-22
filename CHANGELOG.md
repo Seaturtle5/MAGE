@@ -13,6 +13,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `here.first_visit` holds while the player stays at a place they had never been to before, until they leave, so a description can greet a first visit differently.
 - After any visible check, `check.roll` is its d20 and `check.total` the roll plus the bonus, so tiers can read the same throw (`else if check.total > 15:`) instead of rolling again.
 - `~ move X to player` makes a character go along with the player: from then on it is wherever the player is (to talk to, look at and so on), until it is moved elsewhere.
+- `~ this fight infects as X` also decides what a meal (`~ infect enemy` after a vore scene) infects with, and `~ this fight infects as player head` (or another part) names the creature of the strain that part has.
 
 **Fixed**
 - A creature whose ID is also an item's, a character's or an event's plays its own encounter, `defeated` and `victory` scenes; they were looked up under the other definition and never played.
