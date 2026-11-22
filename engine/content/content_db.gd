@@ -69,7 +69,7 @@ const SCHEMA := {
 		"trophy prompt": "text", "no trophy": "text", "no trophy label": "text", "source": "meta",
 		"fight actions": "menu", "surprise": "text", "surprise spotted": "text", "first shot": "text",
 		"player seduces": "text", "seduce fails": "text", "seduce immune": "text", "seduce gives up": "text",
-		"throw": "text", "passing floor": "text"},
+		"throw": "text", "passing floor": "text", "weapon examined": "text"},
 	"scavenge_rules": {"generic": "text", "generic chance": "text", "target": "text", "start": "text", "found": "text",
 		"failure": "text", "only at": "text", "source": "meta"},
 	"creature": {"name": "text", "vore": "script", "vore when": "text", "hard vore": "script", "hard vore when": "text", "unbirth": "script", "unbirth when": "text", "species": "text", "image": "text", "found in": "list", "active": "text",
@@ -167,9 +167,9 @@ const SCHEMA := {
 	"image": {"artist": "text", "link": "text", "tags": "list", "description": "text", "source": "meta"},
 	"filter": {"name": "text", "group": "text", "description": "text", "genders": "list", "from": "text", "source": "meta"},
 	"level": {"name": "text", "description": "text", "default": "text", "options": "fields", "from": "text", "source": "meta"},
-	"tag": {"name": "text", "group": "text", "description": "text", "from": "text", "source": "meta"},
+	"tag": {"name": "text", "group": "text", "description": "text", "from": "text", "image": "text", "source": "meta"},
 	"ending": {"name": "text", "type": "text", "priority": "text", "when": "text", "play": "script", "source": "meta"},
-	"status_bar": {"meters": "list", "currency": "text", "currency names": "list", "sheet": "list", "details": "fields", "start date": "text", "source": "meta"},
+	"status_bar": {"meters": "list", "currency": "text", "currency names": "list", "sheet": "list", "details": "fields", "shows": "fields", "start date": "text", "source": "meta"},
 	"shop": {"name": "text", "at": "list", "run by": "text", "open when": "text", "closed": "script", "intro": "script",
 		"currency": "text", "currency names": "list", "stock": "fields", "buys": "fields", "trades": "text", "bought": "script", "sold": "script",
 		"traded": "script", "trade bonus when": "text", "trade bonus chance": "text", "source": "meta"},
@@ -1140,7 +1140,18 @@ func image_of(type: String, id: String) -> String:
 	if replacing != "":
 		return replacing
 	var own := typed_value(type, id, "image")
-	return own if own != "" else art_image(type, id, false)
+	if own == "":
+		own = art_image(type, id, false)
+	if own == "" and type == "item":
+		# An item without a picture of its own shows the picture of the first of its tags
+		# that has one (the original's cum bottle for a bottle without its own art).
+		var d := get_def("item", id)
+		if d != null:
+			for tag: String in _list(d, "tags"):
+				var tag_image := typed_value("tag", tag, "image")
+				if tag_image != "":
+					return tag_image
+	return own
 
 
 ## The picture an enabled art pack gives a definition: the winning one that

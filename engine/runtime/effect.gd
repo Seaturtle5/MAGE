@@ -98,6 +98,8 @@ static var _rules: Array = [
 	# "~ moment masturbating": the hooks `on: masturbating` play here (a moment of the game's own).
 	["moment", RegEx.create_from_string("^moment ([a-z0-9_]+(?: [a-z0-9_]+)*)$")],
 	["condition", RegEx.create_from_string("^condition (\\w+) for (\\d+) (hours?|turns?)$")],
+	# "~ end condition well_rested": the condition ends now (its `while active` undone, its `ends:` said unless quietly).
+	["end_condition", RegEx.create_from_string("^end condition (\\w+)$")],
 	["spend", RegEx.create_from_string("^spend (\\d+) turns?$")],
 	["schedule", RegEx.create_from_string("^schedule ([a-z0-9_.]+) after (\\d+) actions?$")],
 	# The loot of a random creature (the original's random row of the Table of Random Critters):
@@ -422,6 +424,8 @@ static func _match(s: String) -> Dictionary:
 				return {"op": "send_children", "from": m.get_string(1), "to": m.get_string(2)}
 			"moment":
 				return {"op": "moment", "moment": m.get_string(1)}
+			"end_condition":
+				return {"op": "end_condition", "condition": m.get_string(1)}
 			"condition":
 				var n := int(m.get_string(2))
 				var turns := n if m.get_string(3).begins_with("turn") else int(ceil(n / 3.0))

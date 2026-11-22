@@ -1299,6 +1299,11 @@ func apply(e: Dictionary) -> void:
 			if e.add and e.feat not in state.feats:
 				state.feats.append(e.feat)
 				notice("Feat gained: %s" % e.feat.capitalize(), quiet)
+				# A feat gained (not `quietly`) plays its `gained:` (the original's FeatGain and its
+				# effects: City Map's places, Hardy's health ...); `quietly` only adds it, as the
+				# original's "add X to feats of Player".
+				if not quiet and not e.get("no_gained", false) and content.program("feat:%s#gained" % e.feat) != null:
+					runner.play_now("feat:%s#gained" % e.feat)
 			elif not e.add and e.feat in state.feats:
 				lose_feat(e.feat)
 				notice("Feat lost: %s" % e.feat.capitalize(), quiet)
@@ -1516,6 +1521,9 @@ func apply(e: Dictionary) -> void:
 				PregnancySystem.after_sex(self, taker, e.act)  # a creature may carry the player's young
 		"condition":
 			start_condition(e.condition, e.turns, quiet)
+		"end_condition":
+			if state.conditions.has(e.condition):
+				end_condition(e.condition, quiet)
 		"infects_as":
 			# Only during a fight's scenes: the loss infection (and a meal's, `~ infect
 			# enemy`) uses this creature; `player head` names the creature of that part's strain.
@@ -2056,7 +2064,8 @@ func pass_turn() -> void:
 ## The moments hooks can run at (`on:` of a hook).
 const HOOK_MOMENTS := ["each turn", "day starts", "night starts", "captivity starts", "captivity round", "after sex", "player hits",
 	"after resting", "instead of resting", "game starts", "while travelling", "infection", "player's turn", "after import",
-	"arriving", "hunting", "instead of birth", "instead of child", "after birth", "instead of defeated"]
+	"arriving", "hunting", "instead of birth", "instead of child", "after birth", "instead of defeated",
+	"using an item", "after using an item"]
 ## Moments about one character: "instead of talking to adam", "instead of sex with adam".
 const HOOK_CHARACTER_MOMENTS := ["instead of talking to ", "instead of sex with "]
 ## Moments about one item: "after using water_bottle" (a use that was not cancelled),
@@ -2218,7 +2227,25 @@ func status_bar() -> Dictionary:
 			var label: String = content.typed_value("meter", meter, "name", k.capitalize()) if meter != "" else k.capitalize()
 			var sv = value("player." + k)
 			sheet.append({"key": k, "label": label, "value": int(sv) if sv != null else 0})
-	return {"meters": out, "currency": currency, "money": int(money) if money != null else 0, "sheet": sheet}
+	# Short readings the top bar shows beside the level (`shows:`, `Label: text`), such as the
+	# original's status line's evacuation countdown and score; one that comes out empty is left out.
+	var shows: Array = []
+	if not defs.is_empty():
+		var d := content.get_def("status_bar", defs.keys()[0])
+		if d != null and d.fields.has("shows"):
+			var saved_rng := rng.get_state()
+			var saved_variations := state.variations.duplicate(true)
+			for l: FscParser.Line in d.fields["shows"].children:
+				if l.is_blank():
+					continue
+				var pair := l.text.split(":", true, 1)
+				var shown := TextTemplate.plain(render(TextTemplate.compile(pair[1].strip_edges() if pair.size() == 2 else ""))).strip_edges()
+				if shown != "":
+					shows.append({"label": pair[0].strip_edges(), "text": shown})
+			rng.set_state(saved_rng)
+			state.variations = saved_variations
+	return {"meters": out, "currency": currency, "money": int(money) if money != null else 0, "sheet": sheet, "shows": shows,
+		"xp_needed": LevelSystem.needed(self) if not content.all_of("level_rules").is_empty() else 0}
 
 
 ## Carried items for the inventory. "section" follows the original's
@@ -2258,6 +2285,18 @@ func item_description(id: String) -> String:
 		text = runner.render_inline(prog)
 		rng.set_state(saved_rng)
 		state.variations = saved_variations
+	if ItemSystem.is_weapon(self, id) and CombatSystem.rule(self, "weapon examined", "") != "":
+		# The combat rules' words on a weapon looked at (the original's Weaponsmaster
+		# assessing its damage, Game Objects.i7x:96-97), with its damage as `examined.damage`.
+		var saved_rng := rng.get_state()
+		var saved_variations := state.variations.duplicate(true)
+		state.values["examined.damage"] = int(ItemSystem.arm(self, id, "damage", "4"))
+		var said := CombatSystem.rule_text(self, "weapon examined", "")
+		state.values.erase("examined.damage")
+		rng.set_state(saved_rng)
+		state.variations = saved_variations
+		if said.strip_edges() != "":
+			text += "\n" + said.strip_edges()
 	var remark := ItemSystem.size_remark(self, id)
 	return text + ("\n" + remark if remark != "" else "")
 
@@ -2614,7 +2653,7 @@ func start_condition(id: String, turns: int, quiet: bool = false, refresh: bool 
 	notice("%s (%d turns)" % [name, turns], quiet)
 
 
-func end_condition(id: String) -> void:
+func end_condition(id: String, quiet: bool = false) -> void:
 	var entry: Dictionary = state.conditions.get(id, {})
 	state.conditions.erase(id)
 	var undo: Array = entry.get("undo", [])
@@ -2632,7 +2671,7 @@ func end_condition(id: String) -> void:
 		else:
 			state.values.erase(u.path)
 	var prog := content.program("%s#ends" % id, "condition")
-	if prog != null:
+	if prog != null and not quiet:
 		runner.play_now(prog.id)
 
 

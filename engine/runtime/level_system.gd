@@ -102,7 +102,7 @@ static func offered_feats(game, group: String) -> Array:
 
 ## The player takes a feat: it is added, then its `gained:` plays.
 static func take_feat(game, id: String) -> void:
-	game.apply(Effect.compile("feat + %s" % id))
+	game.apply({"op": "feat", "add": true, "feat": id, "no_gained": true})
 	var pid := "feat:%s#gained" % id
 	if game.content.program(pid) != null:
 		game.runner.play_now(pid)

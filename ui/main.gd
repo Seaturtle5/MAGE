@@ -106,6 +106,7 @@ var meters_row: HBoxContainer
 var meters_keys: Array = []  ## the status bar's meters as last built
 var money_box: Control
 var level_label: Label
+var status_shows: Label
 var money_label: Label
 var mini_map: Control
 var activity_label: Label
@@ -313,6 +314,9 @@ func _status_bar() -> Control:
 	status_sleep = FsTheme.heading("", 12, FsTheme.GOOD)
 	status_sleep.size_flags_vertical = SIZE_SHRINK_CENTER
 	line.add_child(status_sleep)
+	# The game's own readings (`shows:` of its status bar): the time to the rescue, the score.
+	status_shows = _plain_label("", 14, FsTheme.TEXT_DIM)
+	line.add_child(status_shows)
 	place.add_child(line)
 	row.add_child(place)
 	# The meters come from the game's status bar (Game.status_bar), built on the first refresh.
@@ -1368,7 +1372,11 @@ func _refresh_status() -> void:
 		meters_keys = keys
 	for m in bar.meters:
 		_set_meter(m.key, int(m.value), int(m.max))
-	level_label.text = "Level %d  ·  XP %d" % [int(st.level), int(st.xp)]
+	# Experience against what the next level needs, as the original's status line ("XP: 3/10").
+	level_label.text = "Level %d  ·  XP %d/%d" % [int(st.level), int(st.xp), int(bar.xp_needed)] if int(bar.xp_needed) > 0 \
+		else "Level %d  ·  XP %d" % [int(st.level), int(st.xp)]
+	status_shows.text = "  ·  ".join(PackedStringArray(bar.shows.map(func(r): return "%s %s" % [r.label, r.text])))
+	status_shows.visible = not bar.shows.is_empty()
 	money_box.visible = bar.currency != ""
 	money_label.text = "%d %s" % [int(bar.money), bar.currency]
 	var tracked := ""
@@ -1388,7 +1396,12 @@ func _set_meter(key: String, v: int, maxv: int) -> void:
 	meters[key].num.text = "%d/%d" % [v, maxv] if key == "hp" else str(v)
 
 
-func _pack_image(id: String) -> Texture2D:
+## A content picture by its image ID (null if none). The game's pictures follow the
+## Display settings: Pictures hidden, or an artist hidden, shows none (the original's
+## graphics setting and artist blocking); `art: false` for the menu's own branding.
+func _pack_image(id: String, art: bool = true) -> Texture2D:
+	if art and not _picture_allowed(id):
+		return null
 	if image_cache.has(id):
 		return image_cache[id]
 	var path := db.image_file(id) if db != null else ""
@@ -1399,6 +1412,56 @@ func _pack_image(id: String) -> Texture2D:
 			image_cache[id] = texture
 			return texture
 	return null
+
+
+## Whether a picture may be shown: pictures are on and its artist is not hidden.
+func _picture_allowed(id: String) -> bool:
+	if not bool(prefs.get_value("display", "pictures", true)):
+		return false
+	if db == null or id == "":
+		return true
+	var artist := db.typed_value("image", id, "artist")
+	return artist == "" or artist not in Array(prefs.get_value("display", "hidden_artists", []))
+
+
+## The artists of the game's pictures, sorted without regard to case.
+func _artists() -> Array:
+	var seen := {}
+	for a: Dictionary in db.credits().art:
+		seen[str(a.artist)] = true
+	var names: Array = seen.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return a.to_lower() < b.to_lower())
+	return names
+
+
+## Settings' list of artists: switched off, an artist's pictures are not shown.
+func _open_artists() -> void:
+	var box := _open_overlay("Artists")
+	box.add_child(FsTheme.label("Switch an artist off to hide their pictures. Remembered for every game.", 15, FsTheme.TEXT_DIM))
+	var back := Button.new()
+	back.text = "Back to Settings"
+	back.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	back.pressed.connect(_open_settings)
+	box.add_child(back)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 18)
+	box.add_child(grid)
+	for artist: String in _artists():
+		var toggle := CheckButton.new()
+		toggle.text = artist
+		toggle.button_pressed = artist not in Array(prefs.get_value("display", "hidden_artists", []))
+		toggle.toggled.connect(func(on: bool):
+			var hidden: Array = Array(prefs.get_value("display", "hidden_artists", [])).duplicate()
+			if on:
+				hidden.erase(artist)
+			elif artist not in hidden:
+				hidden.append(artist)
+			prefs.set_value("display", "hidden_artists", hidden)
+			if shot_path == "":
+				prefs.save(prefs_path)
+			_refresh_pictures(false))
+		grid.add_child(toggle)
 
 
 ## Small links under a picture: "Add image" (or "Change image") to use a
@@ -1448,11 +1511,11 @@ func _choose_picture(type: String, id: String) -> void:
 
 
 ## Shows changed pictures at once (a picture added or removed, an art pack switched).
-func _refresh_pictures() -> void:
+func _refresh_pictures(reopen_inventory: bool = true) -> void:
 	image_cache.clear()
 	if game == null:
 		return
-	if overlay != null and inv_selected != "":
+	if reopen_inventory and overlay != null and inv_selected != "":
 		_open_inventory()
 	if mode == "location" and not location_view.is_empty():
 		location_view.image = game.content.image_of("location", game.state.location)
@@ -2726,6 +2789,28 @@ func _open_settings() -> void:
 	box.add_child(_choice_row("Interface size", "Text and controls grow with the window; this scales them further.", scales,
 		maxi(0, UI_SCALES.find(float(prefs.get_value("display", "ui_scale", 1.0)))),
 		func(i: int): _set_pref("ui_scale", UI_SCALES[i])))
+	box.add_child(_choice_row("Pictures", "Whether the game shows its pictures of places, people, creatures and items.", ["Shown", "Hidden"],
+		0 if bool(prefs.get_value("display", "pictures", true)) else 1,
+		func(i: int):
+			_set_pref("pictures", i == 0)
+			_refresh_pictures(false)))
+	var hidden_count := Array(prefs.get_value("display", "hidden_artists", [])).size()
+	var artists := FsTheme.card(FsTheme.SURFACE_2, 10)
+	var artists_row := HBoxContainer.new()
+	artists_row.add_theme_constant_override("separation", 12)
+	artists.add_child(artists_row)
+	var artists_text := VBoxContainer.new()
+	artists_text.size_flags_horizontal = SIZE_EXPAND_FILL
+	artists_text.add_child(FsTheme.label("Artists", 17))
+	artists_text.add_child(FsTheme.label("Hide the pictures of chosen artists%s." % (" (%d hidden)" % hidden_count if hidden_count > 0 else ""), 14, FsTheme.TEXT_DIM))
+	artists_row.add_child(artists_text)
+	var choose := Button.new()
+	choose.text = "Choose…"
+	choose.custom_minimum_size = Vector2(180, 0)
+	choose.size_flags_vertical = SIZE_SHRINK_CENTER
+	choose.pressed.connect(_open_artists)
+	artists_row.add_child(choose)
+	box.add_child(artists)
 	box.add_child(FsTheme.section("Content"))
 	if game != null and game.settings.started:
 		box.add_child(_content_settings_panel())
@@ -3289,9 +3374,9 @@ func _show_title() -> void:
 		title.chosen.connect(_on_title)
 		add_child(title)
 		var b := db.branding()
-		title.set_branding(str(b.get("title", "")), str(b.get("subtitle", "")), _pack_image(str(b.get("logo", ""))),
-			_pack_image(str(b.get("background", ""))), str(b.get("about", "")),
-			Array(b.get("menu icons", [])).map(func(id): return _pack_image(str(id))).filter(func(t): return t != null),
+		title.set_branding(str(b.get("title", "")), str(b.get("subtitle", "")), _pack_image(str(b.get("logo", "")), false),
+			_pack_image(str(b.get("background", "")), false), str(b.get("about", "")),
+			Array(b.get("menu icons", [])).map(func(id): return _pack_image(str(id), false)).filter(func(t): return t != null),
 			str(b.get("version", "")))
 		title.set_report_tip(_report_tip())
 	move_child(title, get_child_count() - 1)

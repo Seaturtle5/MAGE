@@ -164,14 +164,34 @@ func use_item_now(id: String) -> void:
 	var db: ContentDB = game.content
 	if not db.has(id, "item"):
 		return
-	if db.typed_value("item", id, "consumed", "yes") != "no" and int(game.state.inventory.get(id, 0)) > 0:
+	var used_up := db.typed_value("item", id, "consumed", "yes") != "no" and int(game.state.inventory.get(id, 0)) > 0
+	if used_up:
 		game.apply({"op": "take", "item": id, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 	var strain := str(game.state.values.get("item.%s.infectious" % id, db.typed_value("item", id, "infectious")))
 	if strain != "" and strain != "nothing":
 		frames.append({"kind": "item_infect", "form": strain})
-	_push_if(StorySystem.use_script(game, id))
+	var pid := StorySystem.use_script(game, id)
+	var instead := pid.begins_with("hook:")  # an `instead of using` hook replaces the whole use
+	if db.program(pid) != null:
+		frames.append({"kind": "script", "pid": pid, "pc": 0} if instead else {"kind": "script", "pid": pid, "pc": 0, "processed": id})
+	if not instead:
+		_push_using_hooks(id, used_up)
 	if status == "idle" and not frames.is_empty():
 		run()
+
+
+## Before an item's use text, every use (the inventory's Use, gear worn by use, an item
+## used in a fight, `~ use X`): `use.item` names the item and `use.used_up` says whether
+## the use takes one, and the hooks `on: using an item` play first (the original's
+## "You use the X." of its process phrase). A frame carrying `processed` plays the hooks
+## `on: after using an item` when it ends, unless the use was cancelled.
+func _push_using_hooks(id: String, used_up: bool) -> void:
+	game.state.values["use.item"] = id
+	game.state.values["use.used_up"] = used_up
+	var scripts: Array = game.hooks_for("using an item")
+	scripts.reverse()
+	for pid: String in scripts:
+		_push(pid, {})
 
 
 ## A birth: its steps run as a frame (see PregnancySystem.birth).
@@ -702,6 +722,9 @@ func _pop() -> void:
 			m["pause"] = true
 	if f.has("used") and not cancelled:
 		game.run_hooks("after using " + str(f.used))  # hooks "after using water_bottle"
+	if f.has("processed") and not cancelled:
+		game.state.values["use.item"] = str(f.processed)
+		game.run_hooks("after using an item")  # after any item's use (the end of the original's process)
 
 
 func _goto(target: String) -> void:
@@ -722,7 +745,7 @@ func _goto(target: String) -> void:
 			var extra := {}
 			if not frames.is_empty() and frames[-1].kind == "script":
 				var f: Dictionary = frames.pop_back()
-				for k in ["event", "situation", "refund", "used"]:
+				for k in ["event", "situation", "refund", "used", "processed"]:
 					if f.has(k):
 						extra[k] = f[k]
 			_push(target, extra)
@@ -1162,7 +1185,7 @@ func choose(index: int) -> bool:
 		frames.erase(f)
 		game.set_value("picked.feat", str(p.feat))
 		if str(p.feat) != "":
-			game.apply(Effect.compile("feat + %s" % p.feat))
+			game.apply({"op": "feat", "add": true, "feat": str(p.feat), "no_gained": true})
 			_push_if("feat:%s#gained" % p.feat)
 	elif p.has("item_pick"):
 		frames.erase(f)
@@ -1343,11 +1366,16 @@ func _combat_item(id: String) -> bool:
 		return false
 	game.use_cancelled = false
 	frames.append({"kind": "combat_item_end"})
-	var extra := {}
-	if db.typed_value("item", id, "consumed", "yes") != "no":
+	var pid := StorySystem.use_script(game, id)
+	var instead := pid.begins_with("hook:")  # an `instead of using` hook replaces the whole use
+	var extra := {} if instead else {"processed": id}
+	var used_up := db.typed_value("item", id, "consumed", "yes") != "no"
+	if used_up:
 		game.apply({"op": "take", "item": id, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 		extra["refund"] = id
-	_push(StorySystem.use_script(game, id), extra)
+	_push(pid, extra)
+	if not instead:
+		_push_using_hooks(id, used_up)
 	run()
 	return true
 
@@ -1607,16 +1635,21 @@ func _act(action: String, arg: String) -> bool:
 			if use_script == "":
 				return false
 			game.use_cancelled = false
-			var extra := {"used": arg}
+			var instead := use_script.begins_with("hook:")  # an `instead of using` hook replaces the whole use
+			var extra := {"used": arg} if instead else {"used": arg, "processed": arg}
 			# Gear worn by use is put on or taken off, never used up by it.
-			if db.typed_value("item", arg, "consumed", "yes") != "no" and action == "use":
+			var used_up := db.typed_value("item", arg, "consumed", "yes") != "no" and action == "use"
+			if used_up:
 				game.apply({"op": "take", "item": arg, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 				extra["refund"] = arg
 			# Infectious items infect after their use text (Game Objects.i7x:165-172).
 			var strain := str(game.state.values.get("item.%s.infectious" % arg, db.typed_value("item", arg, "infectious")))
 			if strain != "":
 				frames.append({"kind": "item_infect", "form": strain})
-			start(use_script, extra)
+			_push(use_script, extra)
+			if not instead:
+				_push_using_hooks(arg, used_up)
+			run()
 			return true
 		"take", "take_all":
 			if WorldSystem.take(self, action, arg):

@@ -13,7 +13,8 @@ extends RefCounted
 ##   virgin; anal and anal_toy: anal virginity; oral acts: oral virginity) and the
 ##   giving partner's penile virginity for anal and vaginal, with the original's
 ##   bold line, and remembers who took it (`<who>.first_<kind>_partner`);
-## - counts the act for the player (`player.sex.given.<act>`, `player.sex.taken.<act>`);
+## - counts the act for the player (`player.sex.given.<act>`, `player.sex.taken.<act>`; a toy
+##   counts as the act it stands for: anal_toy as anal, vaginal_toy as vaginal);
 ## - rolls for the player's pregnancy when a creature, or a fertile character with a
 ##   strain (`body: form`), penetrates the player (vaginal: female pregnancy, anal:
 ##   MPreg; with eggs when the strain is tagged ovi_impregnator);
@@ -41,9 +42,9 @@ static func record(game, taker: String, act: String, giver: String) -> void:
 		game.state.values["player.last_partner"] = partner
 	game.state.stamps["%s.last_sex" % giver] = game.state.turn
 	game.state.stamps["%s.last_sex" % taker] = game.state.turn
-	_take(game, taker, VIRGINITY.get(act, ""), giver)
+	_take(game, taker, VIRGINITY.get(act, ""), giver, act)
 	if act in ["anal", "vaginal"]:
-		_take(game, giver, "penile_virgin", taker)
+		_take(game, giver, "penile_virgin", taker, act)
 	if taker == "player":
 		_count(game, "taken", act)
 	if giver == "player":
@@ -58,8 +59,9 @@ static func record(game, taker: String, act: String, giver: String) -> void:
 	game.run_hooks("after sex")
 
 
-## The partner loses a virginity; the line says who took it.
-static func _take(game, who: String, key: String, other: String) -> void:
+## The partner loses a virginity; the line says who took it, in the original's words for
+## each pair (NPCSexAftermath and CreatureSexAftermath).
+static func _take(game, who: String, key: String, other: String, act: String = "") -> void:
 	if key == "" or not _keeps_records(game, who):
 		return
 	var v = game.value("%s.%s" % [who, key])
@@ -75,8 +77,16 @@ static func _take(game, who: String, key: String, other: String) -> void:
 			else "You have lost your penile virginity fucking %s!" % _name(game, other, true)
 	elif other == "player":
 		line = "You have taken %s's %s!" % [_name(game, who, false), word]
+	elif game.content.has(other, "character"):
+		# Two characters: the giver "has lost their penile virginity to" the taker, and
+		# "has taken" the taker's virginity.
+		line = "%s has lost their penile virginity to %s!" % [_name(game, who, false), _name(game, other, false)] if key == "penile_virgin" \
+			else "%s has taken %s's %s!" % [_name(game, other, false), _name(game, who, false), word]
+	elif key == "penile_virgin":
+		# A character fucking a creature: "fucking the wolf's ass!" / "fucking the wolf!"
+		line = "%s has lost their penile virginity fucking %s%s!" % [_name(game, who, false), _name(game, other, true), "'s ass" if act == "anal" else ""]
 	else:
-		line = "%s has lost their %s to %s!" % [_name(game, who, false), word, _name(game, other, true)]
+		line = "%s has lost their %s to %s!" % [_name(game, who, false), word, _name(game, other, false)]
 	game.notice(line, false)
 
 
@@ -94,8 +104,13 @@ static func _name(game, who: String, article: bool) -> String:
 	return ("the " + n) if article else n
 
 
+## A toy, finger or tentacle counts as the act it stands for (the original's AssDildoFuck
+## and PussyDildoFuck count as AssFuck and PussyFuck in the player's sex stats).
+const COUNTED_AS := {"anal_toy": "anal", "vaginal_toy": "vaginal"}
+
+
 static func _count(game, side: String, act: String) -> void:
-	var path := "player.sex.%s.%s" % [side, act]
+	var path := "player.sex.%s.%s" % [side, COUNTED_AS.get(act, act)]
 	game.state.values[path] = int(game.state.values.get(path, 0)) + 1
 
 

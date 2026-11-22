@@ -531,7 +531,7 @@ func _check_world() -> void:
 				about = on.substr(prefix.length()).strip_edges()
 		var item_about := ""
 		for prefix: String in Game.HOOK_ITEM_MOMENTS:
-			if on.begins_with(prefix):
+			if on.begins_with(prefix) and on not in Game.HOOK_MOMENTS:  # "after using an item" is a moment of its own
 				item_about = on.substr(prefix.length()).strip_edges()
 		if about != "":
 			_need(about, "character", d.fields["on"].line)
@@ -738,6 +738,16 @@ func _check_status_bar() -> void:
 				elif pair[1].strip_edges() == "":
 					if i + 1 >= lines.size() or (lines[i + 1] as FscParser.Line).indent <= l.indent:
 						_warn(l.number, "Detail '%s' has no text and no details indented under it." % pair[0].strip_edges())
+				else:
+					_check_text_field(pair[1].strip_edges(), l.number, "status_bar:" + id)
+		if d.fields.has("shows"):
+			# `Label: text` readings for the top bar.
+			for l: FscParser.Line in d.fields.shows.children:
+				if l.is_blank():
+					continue
+				var pair := l.text.split(":", true, 1)
+				if pair.size() != 2 or pair[0].strip_edges() == "" or pair[1].strip_edges() == "":
+					_err(l.number, "A reading of the top bar is written 'Label: text'.")
 				else:
 					_check_text_field(pair[1].strip_edges(), l.number, "status_bar:" + id)
 
@@ -1776,7 +1786,7 @@ func _has_instead_hook(who: String, field: String) -> bool:
 func _check_effect(e: Dictionary, line: int, owner: String) -> void:
 	if e.op not in ["remove_slot", "set", "set_time", "shift_time", "extend_game", "change", "survival", "give", "take", "take_all", "feat", "trait", "companion", "quest",
 			"outcome", "resolve", "activate", "deactivate", "move", "lives_at", "discover", "forget", "use_item", "go", "spend", "sex",
-			"condition", "cancel_use", "ending", "infect", "transform", "reset_human", "schedule", "wear", "remove",
+			"condition", "end_condition", "cancel_use", "ending", "infect", "transform", "reset_human", "schedule", "wear", "remove",
 			"wield", "unwield", "resize", "give_one", "meter", "infects_as", "creature_change", "no_fight", "no_aftermath", "hunt_extra",
 			"end_heat", "extend_heat", "drive_heat", "reset_heat", "set_level", "pick", "end_captivity", "form_sex", "grow", "continue_moving",
 			"impregnate", "accept_pregnancy", "give_birth", "record_child", "each_child", "end_pregnancy", "pregnancy_faster",
@@ -2011,7 +2021,7 @@ func _check_effect(e: Dictionary, line: int, owner: String) -> void:
 			_need(e.item, "item", line)
 		"companion":
 			_need(e.who, "character", line)
-		"condition":
+		"condition", "end_condition":
 			_need(e.condition, "condition", line)
 		"activate", "deactivate", "unresolve":
 			_need(e.event, "event", line)
@@ -2099,7 +2109,8 @@ func _check_path(path: String, line: int) -> void:
 		_reads[path] = [_path, line]
 	if db.values.has(path) or path in ["game.turn", "game.debug", "game.scenario", "game.extended", "extend.turns", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
 			"smell.thing", "smell.kind", "notes.count", "date.year", "date.month", "date.day", "note.year", "note.month", "note.day", "note.number",
-			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total"]:
+			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total",
+			"use.item", "use.used_up", "examined.damage"]:
 		return
 	for m in db.all_of("meter"):
 		if db.typed_value("meter", m, "value") == path:

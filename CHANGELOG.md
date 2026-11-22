@@ -26,8 +26,16 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - Survival rules `corruption parts` (groups of body parts the mind's wear counts) and `corruption modifiers`, and `extended`, played whenever `~ extend game by` moves the rescue (`extend.turns`); `game.extended` and `game.scenario` can be read.
 - A feat's or game mode's `exploration bonus`, `encounter bonus` and `scavenge bonus` may be an expression of values.
 - The validator warns when an event asks in its own scene whether it is resolved (the answer is fixed there; `X.resolution = 0` reads the original's resolution number).
+- Hook moments `using an item` (before the use text of every use: the inventory's Use, gear worn by use, an item used in a fight, `~ use X`; `use.item`, `use.used_up`) and `after using an item`; an `instead of using` hook replaces both.
+- A tag's `image:` is the picture of items that have none of their own.
+- Combat rules `weapon examined`: words after a weapon's description when it is looked at, with its damage as `examined.damage`.
+- The status bar's `shows:` readings in the top bar; the top bar shows the experience against what the next level needs.
+- `~ end condition X` ends a condition now, undoing its `while active` (with its `ends:` unless quietly).
+- Settings: Pictures (shown or hidden) and Artists (hide the pictures of chosen artists), kept for every game.
 
 **Fixed**
+- `~ feat + X` plays the feat's `gained:`, as a feat chosen at a level-up does; `quietly` only adds the feat.
+- Sex records count a toy as the act it stands for (`anal_toy` as `anal`, `vaginal_toy` as `vaginal`) and say the original's virginity lines between two characters and between a character and a creature.
 - Only a random meeting can open with the creature's blow; a named fight or a hunted creature never does (the original's challenge).
 - Seduction counts the creature's mind bonus, and the lust penalty of the player's blows after the roll's caps, as in the original.
 - Throwing a fight leaves the player at 1 health, as a loss by injury.
