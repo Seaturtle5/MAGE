@@ -62,6 +62,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A low perception or charisma no longer stops counting against the mind's wear each turn: below 10 it adds, as in the original.
 - An import sets the pregnancy's kept numbers (feral births, male pregnancies) from the original's values.
 - A loaded game keeps its text variations as whole numbers (a save turned them into decimals, so the restored game differed from the saved one).
+- An event that `replaces trip` answers every try, also a second one in the same turn, unless it sets a `cooldown`; a second try went through as an ordinary trip.
 
 ## 1.0.2 (2026-11-21)
 

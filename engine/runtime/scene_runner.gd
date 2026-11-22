@@ -2109,7 +2109,11 @@ func arrival_event(mode: String, place: String = "", replacing: bool = false) ->
 			continue
 		if WorldSystem.event_level(game, ev) > int(game.value("player.level")) + 1:
 			continue
-		if int(st.get("last_turn", -1)) >= 0 and game.state.turn - int(st.last_turn) <= int(db.typed_value("event", ev, "cooldown", "0")):
+		# An event that replaces the trip (the original's instead of navigating X) answers
+		# every try, also a second one in the same turn, unless it sets a cooldown.
+		var cooldown := str(db.typed_value("event", ev, "cooldown", ""))
+		if int(st.get("last_turn", -1)) >= 0 and not (replacing and cooldown == "") \
+				and game.state.turn - int(st.last_turn) <= int(cooldown if cooldown != "" else "0"):
 			continue
 		if not _event_requires(ev, "requires") or not _event_requires(ev, "arrival requires"):
 			continue
