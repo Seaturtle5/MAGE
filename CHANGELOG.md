@@ -15,6 +15,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `~ move X to player` makes a character go along with the player: from then on it is wherever the player is (to talk to, look at and so on), until it is moved elsewhere.
 
 **Fixed**
+- A creature whose ID is also an item's, a character's or an event's plays its own encounter, `defeated` and `victory` scenes; they were looked up under the other definition and never played.
 - Scenes started together during a running scene (the turn's meters, conditions and hooks inside `~ spend 1 turn`) and those waiting while the player chooses play in the order they were started (hooks in pack load order); they played in reverse, so a later hook's change could be undone by an earlier one.
 - An event without a `name:` plays without a title instead of showing its ID (most walk-in events); a walk-in event also comes up after a leaving event's `~ continue moving` and after the place's `enter:` scene waits for the player, as in the original.
 - The validator reports `X is here` when X is not a character (such a condition never held); a place is tested with `player is in <place>`.

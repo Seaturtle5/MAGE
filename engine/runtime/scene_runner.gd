@@ -195,8 +195,9 @@ func start_birth(litter: int) -> void:
 ## situation: a fight that shows the creature's texts is not quiet).
 func _push_encounter(creature: String) -> void:
 	game.fight_cancelled = false  # only the encounter that is about to play can call off its fight
-	if game.content.program(creature + "#encounter") != null:
-		frames.append({"kind": "script", "pid": creature + "#encounter", "pc": 0, "situation": false})
+	# Qualified: an item, character or event may share the creature's ID.
+	if game.content.program("creature:%s#encounter" % creature) != null:
+		frames.append({"kind": "script", "pid": "creature:%s#encounter" % creature, "pc": 0, "situation": false})
 
 
 ## The creature whose meeting is under way (its encounter scene or fight), or "".
@@ -940,7 +941,7 @@ func _vore_step(f: Dictionary) -> bool:
 func _vore_do(f: Dictionary, kind: String) -> void:
 	if kind == "suppress":
 		# Held back: the creature's own `defeated` scene plays as after any win.
-		_push_if(str(f.creature) + "#defeated")
+		_push_if("creature:%s#defeated" % f.creature)
 		return
 	VoreSystem.perform(game, kind)
 
@@ -1241,8 +1242,8 @@ func _finish_fight() -> void:
 				frames.append({"kind": "trophy_choice", "items": trophies})
 			return
 	var field := "defeated" if fallback == "won" else "victory" if fallback == "lost" else ""
-	if field != "" and game.content.program(ins.creature + "#" + field) != null:
-		_push(ins.creature + "#" + field, {"aftermath": field == "defeated", "situation": false})
+	if field != "" and game.content.program("creature:%s#%s" % [ins.creature, field]) != null:
+		_push("creature:%s#%s" % [ins.creature, field], {"aftermath": field == "defeated", "situation": false})
 		# The combat rules' `before aftermath` plays after the trophies and before the beaten
 		# creature's scene, and may leave that scene out (`~ no aftermath`).
 		if field == "defeated":
