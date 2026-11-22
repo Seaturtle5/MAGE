@@ -194,13 +194,25 @@ func _check_images() -> void:
 				_warn(e.line, "Image '%s' was not found in any pack's images folder." % e.image)
 
 
+## A feat's or game mode's bonus: a whole number or an expression (Game.feat_bonus).
+func _check_bonus_amount(field: FscParser.Field, name: String) -> void:
+	if field.value.strip_edges().is_valid_int():
+		return
+	var e := Expr.parse(field.value)
+	if e.has("error") or Expr.paths(e).is_empty():
+		_err(field.line, "%s must be a whole number or an expression of values%s." % [name.capitalize(), ": " + str(e.error) if e.has("error") else ""])
+		return
+	for p in Expr.paths(e):
+		_check_path(p, field.line)
+
+
 func _check_slice_types() -> void:
 	for id in db.all_of("feat"):
 		var d := db.get_def("feat", id)
 		_path = d.path
 		for field in ["exploration bonus", "encounter bonus", "scavenge bonus"]:
-			if d.fields.has(field) and not d.fields[field].value.is_valid_int():
-				_err(d.fields[field].line, "%s must be a whole number." % field.capitalize())
+			if d.fields.has(field):
+				_check_bonus_amount(d.fields[field], field)
 	for id in db.all_of("filter"):
 		var d := db.get_def("filter", id)
 		_path = d.path
@@ -835,6 +847,29 @@ func _check_survival_rules() -> void:
 					_err(line.number, "Use a whole-number threshold followed by text, for example '30: You're famished.'")
 				else:
 					_check_text_field(pair[1].strip_edges(), line.number, id)
+		# The mind's corruption: groups of body parts, and `condition: amount` modifiers.
+		if d.fields.has("corruption parts"):
+			for line: FscParser.Line in d.fields["corruption parts"].children:
+				if line.is_blank():
+					continue
+				for part in line.text.split(","):
+					var name: String = BodySystem.ALIASES.get(part.strip_edges(), part.strip_edges())
+					if name not in BodySystem.PARTS:
+						_err(line.number, "Corruption parts are body parts (%s), one group per line; '%s' is not one." % [", ".join(BodySystem.PARTS), part.strip_edges()])
+		for field in ["corruption modifiers", "morale limit modifiers", "morale reset modifiers"]:
+			if not d.fields.has(field):
+				continue
+			for line: FscParser.Line in d.fields[field].children:
+				if line.is_blank():
+					continue
+				var parts := line.text.rsplit(":", true, 1)
+				if parts.size() != 2:
+					_err(line.number, "%s are 'condition: amount' lines." % field.capitalize())
+					continue
+				_check_condition_text(parts[0].strip_edges(), line.number, "survival_rules:" + id)
+				var amount := Expr.parse(CompanionSystem.amount_text(parts[1]))
+				if amount.has("error"):
+					_err(line.number, "%s: %s." % [field.capitalize(), amount.error])
 
 
 ## Captivities: numbers, conditions and texts of their fields.
@@ -1060,9 +1095,20 @@ func _check_levels() -> void:
 					_err(l.number, "Target weight modifier: %s." % amount.error)
 		if d.fields.has("kindred chance") and not RegEx.create_from_string("^\\d+ in \\d+$").search(d.fields["kindred chance"].value):
 			_err(d.fields["kindred chance"].line, "Kindred chance is written 'N in M', such as 1 in 2.")
-		for f in ["others when", "other skipped when", "hunt when", "events listed when", "search certain when", "kindred when"]:
+		for f in ["others when", "other skipped when", "hunt when", "events listed when", "search certain when", "kindred when", "event level limit off when"]:
 			if d.fields.has(f):
 				_check_condition_text(d.fields[f].value, d.fields[f].line, "hunt_rules:" + id)
+		for f in ["event level limit", "explored event level limit"]:
+			if d.fields.has(f):
+				var e := Expr.parse(d.fields[f].value)
+				if e.has("error"):
+					_err(d.fields[f].line, "%s: %s." % [f.left(1).to_upper() + f.substr(1), e.error])
+				else:
+					for p in Expr.paths(e):
+						_check_path(p, d.fields[f].line)
+		for f in ["explore fight", "explored place", "explored event", "safe travel"]:
+			if d.fields.has(f):
+				_check_text_field(d.fields[f].value, d.fields[f].line, "hunt_rules:" + id)
 		# Hunting by name: yes or no, the search's numbers and the texts.
 		if d.fields.has("by name") and d.fields["by name"].value not in ["yes", "no"]:
 			_err(d.fields["by name"].line, "By name is yes or no.")
@@ -1106,8 +1152,8 @@ func _check_levels() -> void:
 		var gm := db.get_def("game_mode", id)
 		_path = gm.path
 		for f in ["exploration bonus", "encounter bonus", "scavenge bonus", "carry bonus", "loot bonus"]:
-			if gm.fields.has(f) and not gm.fields[f].value.is_valid_int():
-				_err(gm.fields[f].line, "%s must be a whole number." % f.capitalize())
+			if gm.fields.has(f):
+				_check_bonus_amount(gm.fields[f], f)
 	for id in db.all_of("level_rules"):
 		var d := db.get_def("level_rules", id)
 		_path = d.path
@@ -1308,6 +1354,8 @@ func _check_rest_rules() -> void:
 			_check_condition_text(d.fields["off when"].value, d.fields["off when"].line, "rest_rules:" + id)
 		if d.fields.has("interruption when"):
 			_check_condition_text(d.fields["interruption when"].value, d.fields["interruption when"].line, "rest_rules:" + id)
+		if d.fields.has("fast travel zone"):
+			_need(d.fields["fast travel zone"].value, "zone", d.fields["fast travel zone"].line)
 		if d.fields.has("interruption chance") and not RegEx.create_from_string("^\\d+ in \\d+$").search(d.fields["interruption chance"].value):
 			_err(d.fields["interruption chance"].line, "Interruption chance is written 'N in M'.")
 		if d.fields.has("interruption chance modifiers"):
@@ -1435,6 +1483,10 @@ func _has_exit_to(from: String, to: String) -> bool:
 
 # --- Scripts ----------------------------------------------------------------
 
+## The field of the program being checked ("play" for an event's own scene), "" elsewhere.
+var _program_field := ""
+
+
 func _check_programs() -> void:
 	var pids: Array = []
 	for type in ["scene", "text"]:
@@ -1478,6 +1530,7 @@ func _check_programs() -> void:
 		_path = prog.path
 		var unqualified: String = pid.get_slice(":", 1) if ":" in pid else pid
 		var owner: String = unqualified.split("#")[0].split("@")[0]
+		_program_field = unqualified.get_slice("#", 1) if "#" in unqualified else ""
 		for ins in prog.code:
 			_check_instruction(ins, owner)
 			var type: String = pid.get_slice(":", 0) if ":" in pid else db.type_of(owner)
@@ -1516,6 +1569,7 @@ func _check_programs() -> void:
 			# A creature's encounter plays as a scene before its fight: anything but another fight.
 			if type == "creature" and field == "encounter" and ins.op == "fight":
 				_err(ins.line, "An encounter plays just before its fight; it cannot start another fight.")
+	_program_field = ""
 
 
 ## A scene an effect plays at once for each of several things (`~ for each companion
@@ -2043,7 +2097,7 @@ func _need(id: String, type: String, line: int) -> void:
 func _check_path(path: String, line: int) -> void:
 	if not _reads.has(path):
 		_reads[path] = [_path, line]
-	if db.values.has(path) or path in ["game.turn", "game.debug", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
+	if db.values.has(path) or path in ["game.turn", "game.debug", "game.scenario", "game.extended", "extend.turns", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
 			"smell.thing", "smell.kind", "notes.count", "date.year", "date.month", "date.day", "note.year", "note.month", "note.day", "note.number",
 			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total"]:
 		return
@@ -2239,6 +2293,13 @@ func _check_condition(c: Dictionary, line: int, owner: String) -> void:
 		"feat":
 			_need(c.id, "feat", line)
 		"is":
+			# An event asking whether it is resolved in its own scenes knows the answer: one
+			# that plays once is resolved as it starts, one that repeats is not until a
+			# `~ resolve` in it. The original's `Resolution of X is 0` is `X.resolution = 0`.
+			if c.adjective == "resolved" and c.who == owner and _program_field == "play" and db.has(owner, "event"):
+				var rep: String = db.typed_value("event", owner, "repeat", "once")
+				_warn(line, "%s asks whether it is resolved while it plays; %s. For the original's 'Resolution of X is 0' use '%s.resolution = 0'." % [owner,
+					"it plays once, so it is already resolved" if rep == "once" else "it repeats, so it is not resolved until a ~ resolve in it", owner])
 			if c.who == "fight":
 				if c.adjective != "away from home":
 					_err(line, "Use 'fight is away from home' (a scene's 'fight X away from home:').")

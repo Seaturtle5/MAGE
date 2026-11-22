@@ -88,7 +88,11 @@ static func from_dict(d: Dictionary) -> GameState:
 				undo.delta = int(undo.delta)
 			if undo.get("value") is float and undo.value == floor(undo.value):
 				undo.value = int(undo.value)
-	s.variations = d.get("variations", {})
+	# Text variations are whole numbers (or decks of them); JSON brings them back as floats.
+	s.variations = {}
+	for key in d.get("variations", {}):
+		var v: Variant = d.variations[key]
+		s.variations[key] = v.map(func(n): return int(n)) if v is Array else int(v) if v is float else v
 	s.stamps = _ints(d.get("stamps", {}))
 	s.ending = d.get("ending", "")
 	s.rng_state = d.get("rng", []).map(func(n): return int(n))

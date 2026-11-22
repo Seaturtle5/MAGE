@@ -116,6 +116,47 @@ static func pick(game, target: String, zone: String) -> String:
 const EXTRAS := "hunt.extras"
 
 
+# --- Events found by exploring or scavenging -------------------------------------
+
+## Whether an event's level lets it be found now: the rules' `event level limit`
+## (the highest level found by exploring or scavenging; none while `event level limit
+## off when` holds) and, for exploring (`way` "exploring"), `explored event level
+## limit` as well. Without either field, an event at most one level above the
+## player's.
+static func event_level_ok(game, ev: String, way: String) -> bool:
+	var level := WorldSystem.event_level(game, ev)
+	var limit := _field(game, "event level limit")
+	var explored := _field(game, "explored event level limit")
+	if limit == "" and explored == "":
+		return level < int(game.value("player.level")) + 2
+	if limit != "" and not _holds(game, "event level limit off when", false) and level > _number(game, limit):
+		return false
+	return way != "exploring" or explored == "" or level <= _number(game, explored)
+
+
+## One of the rules' texts about `name` worked out as plain text ("" when the rules
+## have none), for a notice.
+static func plain_text(game, field: String, name: String) -> String:
+	var template := _field(game, field)
+	if template.strip_edges() == "":
+		return ""
+	game.state.values["hunt.name"] = name
+	var compiled := TextTemplate.compile(template)
+	return "" if compiled.has("error") else TextTemplate.plain(game.render(compiled))
+
+
+## The output events of one of the rules' texts about `name`, taken off the output
+## (to be shown elsewhere: under a title that comes next). Empty when there is none.
+static func said(game, field: String, name: String) -> Array:
+	if _field(game, field).strip_edges() == "":
+		return []
+	var first: int = game.output.size()
+	say(game, field, name)
+	var out: Array = game.output.slice(first)
+	game.output.resize(first)
+	return out
+
+
 ## Starts a hunt's draw: the hooks `on: hunting` run and may add creatures.
 static func gather_extras(game) -> void:
 	game.state.values[EXTRAS] = []

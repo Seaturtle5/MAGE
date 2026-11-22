@@ -20,6 +20,12 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - The vore rules' `absorbed` script tells which attribute a meal gave (`vore.absorbed`), and `unbirth eggs when` makes an unbirthed creature an egg.
 - `worn by use: yes` on wearable gear: Wear and Take off play its use script (or `instead of using` hook), which puts it on or takes it off itself; the inventory then shows no separate Use, and Take off is offered even for cursed gear.
 - A shop's `traded:` script says a trade in the game's words (`shop.given_name`, `shop.item_name`, `shop.keeper`, `shop.bonus`) instead of the short notices.
+- Hunting rules `event level limit`, `event level limit off when` and `explored event level limit` set the highest level of events exploring and scavenging find (without them, one level above the player's as before).
+- Hunting rules texts `explore fight`, `explored place`, `explored event` (said under the title of what exploring finds) and `safe travel` (fast travel without a fight); a fight on the way may now be followed by a second one, as after exploring.
+- Rest rules `fast travel zone` (the creatures that may interrupt a rest at a fast-travel place without a zone), `sheltered` (a nap on a feat's bedding where it is safe) and `rested` (after the rest).
+- Survival rules `corruption parts` (groups of body parts the mind's wear counts) and `corruption modifiers`, and `extended`, played whenever `~ extend game by` moves the rescue (`extend.turns`); `game.extended` and `game.scenario` can be read.
+- A feat's or game mode's `exploration bonus`, `encounter bonus` and `scavenge bonus` may be an expression of values.
+- The validator warns when an event asks in its own scene whether it is resolved (the answer is fixed there; `X.resolution = 0` reads the original's resolution number).
 
 **Fixed**
 - Only a random meeting can open with the creature's blow; a named fight or a hunted creature never does (the original's challenge).
@@ -42,6 +48,11 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `-> end` in an ending's `play` ends only that ending; the epilogue goes on with the next ending (it stopped the whole epilogue, so no later ending was told).
 - A new body checks the worn gear for fit (and says so) only when it changes the player's size, as the original's attributeinfect; a body of the same size no longer repeats "hangs fairly loose" for every piece.
 - A creature's `fight starts` (and the combat rules' before it) plays before its encounter scene, as the original's PrepCombat did before the description, so the encounter can read what the preparation rolled; the encounter still plays outside the fight.
+- A rest says its bedding's line before telling whether a creature interrupts it.
+- Endings of the same priority play in the order of their IDs every time.
+- A low perception or charisma no longer stops counting against the mind's wear each turn: below 10 it adds, as in the original.
+- An import sets the pregnancy's kept numbers (feral births, male pregnancies) from the original's values.
+- A loaded game keeps its text variations as whole numbers (a save turned them into decimals, so the restored game differed from the saved one).
 
 ## 1.0.2 (2026-11-21)
 

@@ -328,7 +328,10 @@ func run() -> void:
 			if f.kind == "travel":
 				frames.append({"kind": "arrival", "mode": "travel"})
 			if f.kind == "discover" and not f.get("quiet", false):
-				game.notice("Following movement, you end up at %s." % game.content.typed_value("location", f.place, "name", f.place), false)
+				var found_text: String = str(f.get("text", ""))
+				if found_text == "":
+					found_text = "Following movement, you end up at %s." % game.content.typed_value("location", f.place, "name", f.place)
+				game.notice(found_text, false)
 			game.go_to(f.place)
 			continue
 		if f.kind == "met":
@@ -362,6 +365,9 @@ func run() -> void:
 				BodySystem.remember_strain(game, game.creature_field(f.creature, "form", f.creature))
 				if f.get("title", false):
 					_encounter_title(f.creature)
+				for e: Dictionary in f.get("preface", []):
+					game.emit(e)
+				f.erase("preface")
 				f["prepared"] = CombatSystem.prepare(game, f.creature)
 				# A random meeting (not a hunt, not inside an event) can be avoided:
 				# the combat rules' `before random fight` may say `~ no fight`.
@@ -1710,15 +1716,23 @@ func _act(action: String, arg: String) -> bool:
 				run()
 				return true
 			game.pass_turn()
-			game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s, keeping to the shadows." % db.field_value(arg, "name", arg), "bold": false, "italic": false, "class": ""}]})
 			frames.append({"kind": "travel", "place": arg})
 			# Hooks "while travelling" (a companion's chatter on the way), before arriving.
 			frames.append({"kind": "hooks", "moment": "while travelling"})
+			# On the way a creature of the outside may find the player (Navigation.i7x:262-271:
+			# a d20 below 10 minus the perception bonus), and after it another one (the combat
+			# rules' `second fight when`); else the hunting rules' `safe travel` line.
 			var pool := encounter_pool("outside")
 			var bonus: int = (int(game.value("player.perception")) - 10) / 2
 			if not pool.is_empty() and game.rng.range_int(1, 20) < 10 - bonus:
+				_queue_second_fight(pool)
 				start_encounter(CombatSystem.draw(game, pool))
 			else:
+				var place_name: String = db.field_value(arg, "name", arg)
+				if HuntSystem._field(game, "safe travel") != "":
+					HuntSystem.say(game, "safe travel", place_name)
+				else:
+					game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s, keeping to the shadows." % place_name, "bold": false, "italic": false, "class": ""}]})
 				run()
 			return true
 		"rest":
@@ -1739,23 +1753,31 @@ func _act(action: String, arg: String) -> bool:
 			if rest_instead != "":
 				start(rest_instead)
 				return true
-			# A rest where it is not safe can be interrupted by a creature (rest rules).
-			var pool := encounter_pool(game.zone_here(loc))
+			# The bedding's line first, then whether the nap is interrupted (Rest.i7x:25-63).
+			var bedding := RestSystem.bedding(game)
+			game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(bedding.text))})
+			# A rest where it is not safe can be interrupted by a creature of the place's zone
+			# (at a fast-travel place without one, the rest rules' `fast travel zone`).
+			var rest_zone: String = game.zone_here(loc)
+			if rest_zone == "" and "fast travel" in db.list_field(loc, "flags"):
+				rest_zone = RestSystem.text(game, "fast travel zone")
+			var pool: Array = encounter_pool(rest_zone) if rest_zone != "" else []
 			var exposed := not pool.is_empty() and RestSystem.can_be_interrupted(game)
 			if exposed and RestSystem.interrupted(game):
 				if not RestSystem.play(game, "interrupted"):
 					game.notice("Your rest is interrupted by the arrival of a creature.", false)
 				start_encounter(CombatSystem.draw(game, pool))
 				return true
-			var bedding := RestSystem.bedding(game)
-			game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(bedding.text))})
 			if exposed:
 				RestSystem.play(game, "undisturbed")
+			elif bedding.get("feat", false):
+				RestSystem.play(game, "sheltered")  # a nap on a feat's own bedding where it is safe
 			RestSystem.recover(game, bedding.quality)
 			game.pass_turn()
 			game.pass_turn()
 			# Hooks "after resting" (a rest that was not interrupted), in pack load order.
 			game.run_hooks("after resting")
+			RestSystem.play(game, "rested")  # how the player feels after it
 			show_location()
 			return true
 	return false
@@ -1812,13 +1834,17 @@ func _explore(loc: String, zone: String = "") -> bool:
 	var pool := encounter_pool(zone)
 	if not pool.is_empty() and _creature_roll():
 		_queue_second_fight(pool)
-		start_encounter(CombatSystem.draw(game, pool))
+		# The hunting rules' `explore fight` text, under the meeting's title.
+		start_encounter(CombatSystem.draw(game, pool), false, HuntSystem.said(game, "explore fight", ""))
 		return true
 	if room_first and _explore_location(zone, bonus):
 		return true
 	var candidates := explore_events(zone)
 	if not candidates.is_empty() and game.rng.range_int(1, 20) < bonus + 8:
-		start_event(candidates[game.rng.range_int(0, candidates.size() - 1)], [], true)
+		var ev: String = candidates[game.rng.range_int(0, candidates.size() - 1)]
+		# The hunting rules' `explored event` text ("you happen across ..."), under its title.
+		var named: String = db.typed_value("event", ev, "name")
+		start_event(ev, HuntSystem.said(game, "explored event", named) if named != "" else [], true)
 		return true
 	if not room_first and _explore_location(zone, bonus):
 		return true
@@ -2071,7 +2097,9 @@ func _events_found(zone: String, way: String) -> Array:
 		# Banned events are never found. Wards don't affect events, as in the original.
 		if game.filter_block(db._list(db.get_def("event", ev), "tags"), true) != "":
 			continue
-		if WorldSystem.event_level(game, ev) >= int(game.value("player.level")) + 2:
+		# The hunting rules' event level limits (the original's available; exploring also
+		# asks below the player's level plus 2), HuntSystem.event_level_ok.
+		if not HuntSystem.event_level_ok(game, ev, way):
 			continue
 		if int(game.value("player.score")) < int(db.typed_value("event", ev, "min score", "-2147483648")):
 			continue
@@ -2200,11 +2228,15 @@ func _explore_location(zone: String, bonus: int) -> bool:
 		return false
 	candidates.sort()
 	var id: String = candidates[game.rng.range_int(0, candidates.size() - 1)]
-	frames.append({"kind": "discover", "place": id})
+	# The hunting rules' `explored place` text ("you happen across ..."), else the engine's line.
+	var found_text := HuntSystem.plain_text(game, "explored place", game.content.typed_value("location", id, "name", id))
+	frames.append({"kind": "discover", "place": id, "text": found_text})
 	var pool := encounter_pool(zone)
 	var fight_bonus: int = (int(game.value("player.perception")) - 10) / 2
 	fight_bonus += game.feat_bonus("encounter bonus")
 	if not pool.is_empty() and game.rng.range_int(1, 20) < 10 + fight_bonus:
+		# randomfightchance: a fight on the way, maybe another after it (`second fight when`).
+		_queue_second_fight(pool)
 		start_encounter(CombatSystem.draw(game, pool))
 	else:
 		run()
@@ -2302,8 +2334,13 @@ func encounter_pool(zone: String, hunted: bool = false, banned_too: bool = false
 	return out
 
 
-func start_encounter(id: String, hunted: bool = false) -> void:
-	frames.append({"kind": "encounter", "creature": id, "pc": 0, "title": true, "hunted": hunted})
+## Starts a meeting with a creature; `preface` holds output events (a line that led to
+## it) shown under the meeting's title.
+func start_encounter(id: String, hunted: bool = false, preface: Array = []) -> void:
+	var f := {"kind": "encounter", "creature": id, "pc": 0, "title": true, "hunted": hunted}
+	if not preface.is_empty():
+		f["preface"] = preface
+	frames.append(f)
 	run()
 
 

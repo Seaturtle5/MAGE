@@ -149,6 +149,12 @@ func value(path: String) -> Variant:
 		return state.turn  # turns passed since the start, for timing in content
 	if path == "game.debug":
 		return debug
+	if path == "game.extended":
+		return int(state.values.get("game.extended", 0))  # turns the rescue was moved by (`~ extend game by`)
+	if path == "extend.turns":
+		return int(state.values.get("extend.turns", 0))  # the last extension, for the survival rules' `extended` text
+	if path == "game.scenario":
+		return content.typed_value("scenario", str(settings.scenario), "name", str(settings.scenario))  # the start's name
 	if path == "places.known":
 		return state.known.size()  # fast-travel places the player knows (the original's number of known fasttravel rooms)
 	if path == "places.total":
@@ -1220,8 +1226,14 @@ func apply(e: Dictionary) -> void:
 		"schedule":
 			ActionScheduler.schedule(self, e.scene, e.actions)
 		"extend_game":
-			# The rescue comes later (the original's "extend game by N").
-			state.values["game.extended"] = int(state.values.get("game.extended", 0)) + int(Expr._num(Expr.evaluate(e.by, self)))
+			# The rescue comes later (the original's "extend game by N"), with the survival
+			# rules' `extended` text (`extend.turns` is N) unless quietly.
+			var by := int(Expr._num(Expr.evaluate(e.by, self)))
+			state.values["game.extended"] = int(state.values.get("game.extended", 0)) + by
+			state.values["extend.turns"] = by
+			var told := SurvivalSystem.rules(self)
+			if not e.get("quiet", false) and told != null and content.program("survival_rules:%s#extended" % told.id) != null:
+				runner.play_now("survival_rules:%s#extended" % told.id)
 		"shift_time":
 			# An earlier or later stamp; a time never set stays unset ("never").
 			if state.stamps.has(e.path):
@@ -1986,12 +1998,22 @@ func feat_bonus(field: String) -> int:
 	var bonus := 0
 	for id in state.feats:
 		if feat_bonuses_on(id):
-			bonus += int(content.typed_value("feat", id, field, "0"))
+			bonus += _bonus_amount(content.typed_value("feat", id, field, "0"))
 	# Game modes chosen at the start carry the same bonuses (Blind Mode's better exploring).
 	for id in settings.mode:
 		if content.has(id, "game_mode"):
-			bonus += int(content.typed_value("game_mode", id, field, "0"))
+			bonus += _bonus_amount(content.typed_value("game_mode", id, field, "0"))
 	return bonus
+
+
+## A bonus field's amount: a number, or an expression worked out now
+## (`-1 - (player.perception - 10) / 2`).
+func _bonus_amount(text: String) -> int:
+	text = text.strip_edges()
+	if text.is_valid_int():
+		return int(text)
+	var e := Expr.parse(text)
+	return 0 if e.has("error") else int(Expr._num(Expr.evaluate(e, self)))
 
 
 ## Ends the game: `cause` is what ended it (an ending's ID, "humanity", "rescue",

@@ -18,6 +18,11 @@ static func rules(game) -> FscParser.Definition:
 	return null if definitions.is_empty() else definitions.values()[0]
 
 
+static func text(game, field: String, fallback: String = "") -> String:
+	var config := rules(game)
+	return fallback if config == null else game.content.typed_value("rest_rules", config.id, field, fallback)
+
+
 static func number(game, field: String, fallback: int) -> int:
 	var config := rules(game)
 	return fallback if config == null else int(game.content.typed_value("rest_rules", config.id, field, str(fallback)))
@@ -26,7 +31,7 @@ static func number(game, field: String, fallback: int) -> int:
 static func bedding(game) -> Dictionary:
 	var loc: String = game.state.location
 	var result := {"quality": game.content.typed_value("location", loc, "rest", "none"),
-		"text": game.content.typed_value("location", loc, "rest text", "You rest for a while.")}
+		"text": game.content.typed_value("location", loc, "rest text", "You rest for a while."), "feat": false}
 	# Carried and loose bedding can improve the location's permanent bedding.
 	var here := ItemSystem.ground(game, loc)
 	var candidates: Array = game.state.inventory.keys() + here.keys()
@@ -46,6 +51,7 @@ static func bedding(game) -> Dictionary:
 		if QUALITY.get(quality, 0) > QUALITY.get(result.quality, 0):
 			result.quality = quality
 			result.text = game.content.typed_value("feat", id, "rest text", "You rest for a while.")
+			result.feat = true
 	return result
 
 

@@ -512,6 +512,8 @@ class _Run:
 		var parts := path.split(".")
 		if parts[0] == "player":
 			return parts.size() >= 2 and (parts[1] in Validator.PLAYER_VALUES or Game.PLAYER_DEFAULTS.has(path.substr(7)))
+		if parts[0] == "pregnancy" and parts.size() == 2:
+			return parts[1] in PregnancySystem.STORED  # the pregnancy rules' kept numbers (feral births ...)
 		for m in content.all_of("meter"):
 			if content.typed_value("meter", m, "value") == path:
 				return true

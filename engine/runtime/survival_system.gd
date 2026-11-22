@@ -123,13 +123,18 @@ static func tick(game) -> void:
 		if game.role("morale") != "" and game.role_number("morale") > maxmorale + int(game.value("player.level")) + _modifiers(game, "morale reset modifiers"):
 			say(game, text(game, "morale normalized"))
 			game.set_value(game.role("morale"), maxmorale)
+	# Each group of `corruption parts` with a part that is not human may wear down the mind
+	# (the original's five: face, body, skin, cock and tail, Time.i7x:231-236).
 	var corruption := 0
-	for part in BodySystem.PARTS:
-		if game.part_form("player", part) != "human":
+	for group: Array in corruption_groups(game):
+		if group.any(func(part: String) -> bool: return game.part_form("player", part) != "human"):
 			corruption += game.rng.range_int(0, 1)
 	if corruption > 0:
-		corruption -= game.rng.range_int(0, maxi(0, (int(game.value("player.perception")) - 10) / 2))
-		corruption -= game.rng.range_int(0, maxi(0, (int(game.value("player.charisma")) - 10) / 2))
+		# `corruption modifiers` (Weak and Strong Psyche), then perception and charisma: a roll
+		# from 0 to (stat - 10) / 2, which below 10 is negative and so adds (Time.i7x:237-244).
+		corruption += _modifiers(game, "corruption modifiers")
+		corruption -= game.rng.range_int(0, (int(game.value("player.perception")) - 10) / 2)
+		corruption -= game.rng.range_int(0, (int(game.value("player.charisma")) - 10) / 2)
 	# Infected parts wear down the value playing sanity (the rolls above happen either way).
 	var sanity: String = game.role("sanity")
 	if corruption > 0 and sanity != "":
@@ -147,6 +152,26 @@ static func tick(game) -> void:
 		_end(game, "rescue", text(game, "rescue ending", "You survived until the rescue came."))
 	elif rescue_turn(game) >= 0 and rescue_turn(game) - game.state.turn < int(text(game, "anticipation within", "20")) and game.rng.chance(1, 3):
 		say(game, text(game, "rescue anticipation"))
+
+
+## The groups of body parts the mind's corruption counts: the rules' `corruption parts`
+## (one line per group, its parts separated by commas), else every part on its own.
+static func corruption_groups(game) -> Array:
+	var r := rules(game)
+	var out: Array = []
+	if r != null and r.fields.has("corruption parts"):
+		for l: FscParser.Line in r.fields["corruption parts"].children:
+			if l.is_blank():
+				continue
+			var group: Array = []
+			for part in l.text.split(","):
+				if part.strip_edges() != "":
+					group.append(BodySystem.ALIASES.get(part.strip_edges(), part.strip_edges()))
+			out.append(group)
+	if out.is_empty():
+		for part: String in BodySystem.PARTS:
+			out.append([part])
+	return out
 
 
 ## The turn the rescue comes: the rules' `rescue after` plus `~ extend game by N turns`;

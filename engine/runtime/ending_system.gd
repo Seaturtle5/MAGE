@@ -78,8 +78,11 @@ static func stopped(game) -> bool:
 ## Every ending, lowest priority first (by ID among equals).
 static func ordered(game) -> Array:
 	var ids: Array = game.content.all_of("ending").keys()
-	ids.sort()
-	ids.sort_custom(func(a, b): return priority(game, a) < priority(game, b))
+	# By priority, then by ID: sort_custom is not stable, so equal priorities compare IDs.
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var pa := priority(game, a)
+		var pb := priority(game, b)
+		return pa < pb if pa != pb else a < b)
 	return ids
 
 

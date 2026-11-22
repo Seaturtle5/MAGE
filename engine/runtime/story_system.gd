@@ -119,8 +119,9 @@ static func events_tagged(game, tag: String) -> Array:
 # --- A random event of a kind ------------------------------------------------------
 
 ## An event with the tag that could be found now, picked at random ("" when none):
-## active, not resolved, its `requires` holding, not banned, and within the level
-## and score exploring allows (the original's "a random dreamable dreamevent").
+## active, not resolved, its `requires` holding, not banned, within the hunting
+## rules' `event level limit` and the score exploring allows (the original's "a
+## random dreamable dreamevent").
 static func pick_event(game, tag: String) -> String:
 	var pool: Array = []
 	for ev: String in events_tagged(game, tag):
@@ -129,7 +130,7 @@ static func pick_event(game, tag: String) -> String:
 			continue
 		if game.filter_block(game.content.list_field(ev, "tags"), true) != "":
 			continue
-		if WorldSystem.event_level(game, ev) >= int(game.value("player.level")) + 2:
+		if not HuntSystem.event_level_ok(game, ev, ""):
 			continue
 		if int(game.value("player.score")) < int(game.content.typed_value("event", ev, "min score", "-2147483648")):
 			continue
