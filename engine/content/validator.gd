@@ -931,16 +931,16 @@ func _check_companions() -> void:
 				"hit bonus":
 					if not p.value.is_valid_int():
 						_err(p.line, "Hit bonus must be a whole number.")
-				"tamed":
+				"tamed", "guards rests":
 					if p.value not in ["yes", "no"]:
-						_err(p.line, "Tamed must be yes or no.")
+						_err(p.line, "%s must be yes or no." % p.key.capitalize())
 				"stays when":
 					_check_condition_text(p.value, p.line, "character:" + id)
 				"name":
 					if p.value == "":
 						_err(p.line, "A companion's name needs a text: 'name: Mouse'.")
 				_:
-					_err(p.line, "Unknown companion field '%s'. Allowed: attacks with, hit bonus, stays when, tamed, name." % p.key)
+					_err(p.line, "Unknown companion field '%s'. Allowed: attacks with, hit bonus, stays when, tamed, name, guards rests." % p.key)
 	var rules: Dictionary = db.all_of("companion_rules")
 	if rules.size() > 1:
 		for id in rules.keys().slice(1):

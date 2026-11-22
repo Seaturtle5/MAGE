@@ -335,6 +335,20 @@ func run() -> void:
 			if ev != "":
 				_queue_event(ev)
 			continue
+		if f.kind == "rest_tail":
+			# A rest after its `resting` hooks: the healing and the two turns, then the
+			# `after resting` hooks and the rest rules' `rested` text, in that order.
+			frames.pop_back()
+			frames.append({"kind": "rest_done"})
+			frames.append({"kind": "hooks", "moment": "after resting"})
+			RestSystem.recover(game, str(f.quality))
+			game.pass_turn()
+			game.pass_turn()
+			continue
+		if f.kind == "rest_done":
+			frames.pop_back()
+			RestSystem.play(game, "rested")
+			continue
 		if f.kind == "hooks":
 			# The hooks for a moment, each as a scene of its own, in pack load order.
 			frames.pop_back()
@@ -1788,14 +1802,20 @@ func _act(action: String, arg: String) -> bool:
 				return true
 			# The bedding's line first, then whether the nap is interrupted (Rest.i7x:25-63).
 			var bedding := RestSystem.bedding(game)
-			game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(bedding.text))})
+			# A companion that watches over the rest (`guards rests: yes`) keeps it from being
+			# interrupted, and the bedding's line ends there (Rest.i7x:43, 64-65).
+			var guarded := CompanionSystem.guards_rest(game)
+			var bed_text: String = bedding.text
+			if guarded and bed_text.ends_with("..."):
+				bed_text = bed_text.left(bed_text.length() - 3) + "."
+			game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(bed_text))})
 			# A rest where it is not safe can be interrupted by a creature of the place's zone
 			# (at a fast-travel place without one, the rest rules' `fast travel zone`).
 			var rest_zone: String = game.zone_here(loc)
 			if rest_zone == "" and "fast travel" in db.list_field(loc, "flags"):
 				rest_zone = RestSystem.text(game, "fast travel zone")
 			var pool: Array = encounter_pool(rest_zone) if rest_zone != "" else []
-			var exposed := not pool.is_empty() and RestSystem.can_be_interrupted(game)
+			var exposed := not guarded and not pool.is_empty() and RestSystem.can_be_interrupted(game)
 			if exposed and RestSystem.interrupted(game):
 				if not RestSystem.play(game, "interrupted"):
 					game.notice("Your rest is interrupted by the arrival of a creature.", false)
@@ -1803,8 +1823,16 @@ func _act(action: String, arg: String) -> bool:
 				return true
 			if exposed:
 				RestSystem.play(game, "undisturbed")
-			elif bedding.get("feat", false):
+			elif bedding.get("feat", false) and not guarded:
 				RestSystem.play(game, "sheltered")  # a nap on a feat's own bedding where it is safe
+			if not game.hooks_for("resting").is_empty():
+				# Hooks "resting" (the original's additions to carry out resting, such as a
+				# companion's nap) play before the healing and may break the page; the rest
+				# goes on after them.
+				frames.append({"kind": "rest_tail", "quality": bedding.quality})
+				frames.append({"kind": "hooks", "moment": "resting"})
+				run()
+				return true
 			RestSystem.recover(game, bedding.quality)
 			game.pass_turn()
 			game.pass_turn()

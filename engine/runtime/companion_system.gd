@@ -106,6 +106,15 @@ static func party(game) -> Array:
 	return game.state.companions
 
 
+## Whether a companion following the player watches over a rest (`guards rests: yes`
+## in its `companion:` block): the rest cannot be interrupted then.
+static func guards_rest(game) -> bool:
+	for id: String in party(game):
+		if field(game, id, "guards rests", "no") == "yes":
+			return true
+	return false
+
+
 static func limit(game) -> int:
 	return maxi(0, number_rule(game, "party size", 1))
 
