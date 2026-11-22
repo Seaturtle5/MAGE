@@ -62,6 +62,14 @@ static func is_wearable(game, id: String) -> bool:
 	return d != null and d.fields.has("equipment")
 
 
+## Gear put on and taken off by using it (`worn by use: yes`, the original's
+## wearing that is using, Game Objects.i7x:120-130): its Wear and Take off play
+## its use script, which wears or removes it itself.
+static func worn_by_use(game, id: String) -> bool:
+	return is_wearable(game, id) and game.content.typed_value("item", id, "worn by use", "no") == "yes" \
+		and StorySystem.use_script(game, id) != ""
+
+
 static func is_weapon(game, id: String) -> bool:
 	var d: FscParser.Definition = game.content.get_def("item", id)
 	return d != null and d.fields.has("weapon")
@@ -750,9 +758,11 @@ static func drop(game, id: String, all: bool = false) -> bool:
 	if refusal != "":
 		game.notice(refusal, false)
 		return false
+	# The original's littering says only its ItemLoss line (Inventory.i7x:437-442, Basic Functions.i7x:183-184).
+	var word := "your" if count(game, id) == 1 else "1"
 	lose(game, id, 1)
 	_put_down(game, id, 1)
-	_say(game, "You set down the %s." % item_name(game, id))
+	_say(game, "**You lose %s %s!**" % [word, item_name(game, id)])
 	return true
 
 

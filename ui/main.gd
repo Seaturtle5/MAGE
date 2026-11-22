@@ -1938,7 +1938,7 @@ func _item_details(items: Array) -> Control:
 	var id: String = it.id
 	var idle: bool = game.runner.status == "idle"
 	var main: Array = []
-	if it.usable:
+	if it.usable and not it.get("worn_by_use", false):  # gear worn by use: Wear and Take off use it
 		main.append(["Use", "use", "use"])
 	if it.wearable:
 		main.append(["Take off", "remove", "clothing"] if it.worn else ["Wear", "wear", "clothing"])
@@ -1952,7 +1952,7 @@ func _item_details(items: Array) -> Control:
 		if a[2] != "":
 			_button_icon(b, a[2])
 		# Cursed gear won't come off; with a `cursed text:` the button tries (and says why not).
-		b.disabled = not idle or (a[1] == "remove" and it.cursed and not it.get("cursed_text", false))
+		b.disabled = not idle or (a[1] == "remove" and it.cursed and not it.get("cursed_text", false) and not it.get("worn_by_use", false))
 		if a[1] == "remove" and it.cursed:
 			b.tooltip_text = "It won't come off."
 		var action: String = a[1]
@@ -2021,6 +2021,7 @@ func _item_stats(id: String) -> Control:
 func _inventory_act(action: String, id: String) -> void:
 	# Trying to take off cursed gear with a `cursed text:` tells why on the page, as a use does.
 	var stuck: bool = action == "remove" and id in game.state.equipped and WorldSystem.cursed(game, id) and WorldSystem.has_cursed_text(game, id)
+	stuck = stuck or (action in ["wear", "remove"] and ItemSystem.worn_by_use(game, id))  # its use plays on the page
 	if action in ["use", "smell_item"] or stuck:
 		_close_overlay()
 		_act(action, id)

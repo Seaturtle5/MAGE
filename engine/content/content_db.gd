@@ -110,7 +110,7 @@ const SCHEMA := {
 	"item": {"name": "text", "icon": "text", "plural": "text", "description": "script", "image": "text", "scent": "script", "weight": "text", "category": "text",
 		"use": "script", "consumed": "text", "trades for": "text", "purified": "text", "infectious": "text", "aliases": "list",
 		"rest": "text", "carried rest text": "text", "ground rest text": "text", "keep": "text", "use action": "text",
-		"in combat": "text", "purify refusal": "text",
+		"in combat": "text", "purify refusal": "text", "worn by use": "text",
 		"given": "script",
 		"equipment": "fields", "weapon": "fields", "on wear": "script", "on remove": "script", "worn each turn": "script",
 		"tags": "list", "source": "meta", "fight actions": "menu", "cursed text": "script"},
@@ -169,7 +169,7 @@ const SCHEMA := {
 	"status_bar": {"meters": "list", "currency": "text", "currency names": "list", "sheet": "list", "details": "fields", "start date": "text", "source": "meta"},
 	"shop": {"name": "text", "at": "list", "run by": "text", "open when": "text", "closed": "script", "intro": "script",
 		"currency": "text", "currency names": "list", "stock": "fields", "buys": "fields", "trades": "text", "bought": "script", "sold": "script",
-		"trade bonus when": "text", "trade bonus chance": "text", "source": "meta"},
+		"traded": "script", "trade bonus when": "text", "trade bonus chance": "text", "source": "meta"},
 	## A place to stash items (StorageSystem).
 	"storage": {"name": "text", "at": "list", "open when": "text", "description": "script", "stash": "text", "stash all": "text",
 		"retrieve": "text", "retrieve all": "text", "stash everything": "text", "retrieve everything": "text",

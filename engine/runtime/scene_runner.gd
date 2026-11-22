@@ -406,7 +406,11 @@ func run() -> void:
 			frames.pop_back()
 			# Iron Stomach protects against infected food and drink.
 			# The infection rules' `food infection blocked when` (the original's Iron Stomach).
-			if not f.get("skip", false) and not BodySystem.rule(game, "food infection blocked when"):
+			# A strain whose creatures do not infect does nothing (the original's Infect stops at a
+			# non-infectious row, Infections.i7x:400-403); its research bypass gets past a Researcher.
+			if not f.get("skip", false) and not BodySystem.rule(game, "food infection blocked when") \
+					and game.item_infection_takes(f.form):
+				game.state.values["infection.bypass"] = game.item_infection_bypass(f.form)
 				BodySystem.infect(game, f.form)
 			continue
 		if f.kind == "combat_item_end":
@@ -1586,7 +1590,7 @@ func _act(action: String, arg: String) -> bool:
 				return false
 			start("%s.actions" % owner)
 			return true
-		"use":
+		"use", "wear by use":
 			if int(game.state.inventory.get(arg, 0)) <= 0:
 				return false
 			# Bedding and similar items run an action, such as resting, when used.
@@ -1598,7 +1602,8 @@ func _act(action: String, arg: String) -> bool:
 				return false
 			game.use_cancelled = false
 			var extra := {"used": arg}
-			if db.typed_value("item", arg, "consumed", "yes") != "no":
+			# Gear worn by use is put on or taken off, never used up by it.
+			if db.typed_value("item", arg, "consumed", "yes") != "no" and action == "use":
 				game.apply({"op": "take", "item": arg, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 				extra["refund"] = arg
 			# Infectious items infect after their use text (Game Objects.i7x:165-172).
@@ -1628,6 +1633,9 @@ func _act(action: String, arg: String) -> bool:
 					run()
 			return ok
 		"wear", "remove", "wield", "unwield", "drop", "drop_all", "drop_everything", "junk", "junk_all", "purify":
+			# Gear worn by use: putting it on or taking it off is using it (its use script decides).
+			if action in ["wear", "remove"] and ItemSystem.worn_by_use(game, arg):
+				return _act("wear by use", arg)
 			var ok := false
 			match action:
 				"purify":

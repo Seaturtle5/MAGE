@@ -171,15 +171,26 @@ static func act(game, id: String, o: Dictionary) -> String:
 		"trade":
 			# Inventory.i7x:498-504: the trader hands over the item's `trades for`.
 			var other: String = game.content.typed_value("item", o.item, "trades for")
+			# A `traded:` script says the trade in the game's words (shop.given_name, shop.item_name,
+			# shop.keeper, shop.bonus); without one the engine's short notices do.
+			var told := game.content.program("shop:%s#traded" % id) != null
+			game.state.values["shop.given"] = o.item
+			game.state.values["shop.given_name"] = _name(game, o.item)
+			var keeper := field(game, id, "run by")
+			game.state.values["shop.keeper"] = game.content.typed_value("character", keeper, "name", keeper) if keeper != "" else ""
 			game.apply({"op": "take", "item": o.item, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 			game.apply({"op": "give", "item": other, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
-			game.notice("You offer up the %s and get a %s in return." % [_name(game, o.item), _name(game, other)], false)
+			if not told:
+				game.notice("You offer up the %s and get a %s in return." % [_name(game, o.item), _name(game, other)], false)
 			var bonus := field(game, id, "trade bonus when")
 			var m := RegEx.create_from_string("^(\\d+) in (\\d+)$").search(field(game, id, "trade bonus chance", "1 in 3"))
+			game.state.values["shop.bonus"] = false
 			if bonus != "" and _holds(game, bonus) and m != null and game.rng.chance(int(m.get_string(1)), int(m.get_string(2))):
 				game.apply({"op": "give", "item": other, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
-				game.notice("You get a second one free with your negotiating skills!", false)
+				game.state.values["shop.bonus"] = true
+				if not told:
+					game.notice("You get a second one free with your negotiating skills!", false)
 			game.state.values["shop.item"] = other
 			game.state.values["shop.item_name"] = _name(game, other)
-			return "shop:%s#bought" % id
+			return "shop:%s#traded" % id if told else "shop:%s#bought" % id
 	return ""

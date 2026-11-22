@@ -449,6 +449,32 @@ func named_infection_takes(id: String, anyway: bool = false) -> bool:
 	return false
 
 
+## The creatures of a strain an item infects with (`infectious:`): the creature of
+## that ID, else those whose form it is.
+func _strain_creatures(id: String) -> Array:
+	if content.has(id, "creature"):
+		return [id]
+	var out: Array = []
+	for c: String in content.all_of("creature"):
+		if content.typed_value("creature", c, "form", c) == id:
+			out.append(c)
+	return out
+
+
+## Whether an item's infection takes: as the original's Infect for an infectious
+## item (Core Mechanics/Game Objects.i7x:165-172, Infections.i7x:400-403), a strain
+## whose creatures all do not infect (`infectious: no`) changes nothing; bans do
+## not stop it. A form no creature has always takes.
+func item_infection_takes(id: String) -> bool:
+	var creatures := _strain_creatures(id)
+	return creatures.is_empty() or creatures.any(func(c: String) -> bool: return creature_field(c, "infectious", "yes") != "no")
+
+
+## An item's strain gets past a Researcher's immunity when its creature has research bypass.
+func item_infection_bypass(id: String) -> bool:
+	return _strain_creatures(id).any(func(c: String) -> bool: return creature_field(c, "research bypass", "no") == "yes")
+
+
 ## Relative attribute changes use the source StatChange stamina/health rule.
 func change_value(path: String, delta: int) -> void:
 	if path == "player.stamina":
@@ -2188,6 +2214,7 @@ func inventory_list() -> Array:
 			"category": content.typed_value("item", id, "category", "other"), "section": section,
 			"description": item_description(id),
 			"usable": d != null and (d.fields.has("use") or d.fields.has("use action")), "weight": int(content.typed_value("item", id, "weight", "0")),
+			"worn_by_use": ItemSystem.worn_by_use(self, id),  # its Wear and Take off are its use
 			"wearable": wearable, "worn": id in state.equipped, "weapon": weapon, "wielded": state.wielded == id,
 			"cursed": ItemSystem.gear(self, id, "cursed", "no") == "yes",
 			"cursed_text": WorldSystem.has_cursed_text(self, id),  # its Take off plays a text

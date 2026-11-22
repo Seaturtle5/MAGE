@@ -324,9 +324,11 @@ func _check_items() -> void:
 			_need(d.fields.infectious.value, "form", d.fields.infectious.line)
 		if d.fields.has("purified"):
 			_need(d.fields.purified.value, "item", d.fields.purified.line)
-		for flag in ["consumed", "keep", "in combat", "plural"]:
+		for flag in ["consumed", "keep", "in combat", "plural", "worn by use"]:
 			if d.fields.has(flag) and d.fields[flag].value not in ["yes", "no"]:
 				_err(d.fields[flag].line, "%s must be yes or no." % flag.capitalize())
+		if d.fields.has("worn by use") and not d.fields.has("equipment"):
+			_err(d.fields["worn by use"].line, "Worn by use is for wearable items (with equipment:).")
 		for nested in [["equipment", ItemSystem.EQUIPMENT_KEYS], ["weapon", ItemSystem.WEAPON_KEYS]]:
 			if not d.fields.has(nested[0]):
 				continue
@@ -2092,7 +2094,7 @@ func _check_path(path: String, line: int) -> void:
 		if parts[1].replace("_", " ") not in _location_flags():
 			_err(line, "'%s' counts people at places flagged '%s', but no place has that flag." % [path, parts[1].replace("_", " ")])
 		return
-	if path in ["shop.item", "shop.item_name", "shop.price", "party.size", "party.limit", "party.tamed",
+	if path in ["shop.item", "shop.item_name", "shop.price", "shop.given", "shop.given_name", "shop.bonus", "shop.keeper", "party.size", "party.limit", "party.tamed",
 			"offspring.with_you", "offspring.bunker", "offspring.roaming", "offspring.total"]:
 		return
 	if parts[0] == "companion" and parts.size() == 2 and (parts[1] in ["id", "name"] or CompanionSystem.DEFAULTS.has(parts[1])):

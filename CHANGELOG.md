@@ -18,12 +18,16 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `fight.natural_armor` and `fight.bare_armor` set the player's natural protection for a fight, also against blows that ignore armor; `fight.strike_with` tells the `avoid` script whether a blow is physical.
 - `~ infect X even if not infectious`; the infection rules' `infects regardless when`; the infection rules' `asks when` with `ask`, `allow label`, `refuse label` and `refused` let the player refuse each change an infection is about to make.
 - The vore rules' `absorbed` script tells which attribute a meal gave (`vore.absorbed`), and `unbirth eggs when` makes an unbirthed creature an egg.
+- `worn by use: yes` on wearable gear: Wear and Take off play its use script (or `instead of using` hook), which puts it on or takes it off itself; the inventory then shows no separate Use, and Take off is offered even for cursed gear.
+- A shop's `traded:` script says a trade in the game's words (`shop.given_name`, `shop.item_name`, `shop.keeper`, `shop.bonus`) instead of the short notices.
 
 **Fixed**
 - Only a random meeting can open with the creature's blow; a named fight or a hunted creature never does (the original's challenge).
 - Seduction counts the creature's mind bonus, and the lust penalty of the player's blows after the roll's caps, as in the original.
 - Throwing a fight leaves the player at 1 health, as a loss by injury.
 - `~ infect X` no longer changes the body for a creature marked `infectious: no` or a banned one.
+- An item's `infectious:` strain no longer infects when every creature of that strain is `infectious: no`, and a creature's research bypass gets it past the infection rules' block.
+- Dropping one item says "You lose your X!" (or "1 X"), as junking does.
 - `player is fighting` holds in the creature's `victory` and `defeated` scenes too, and `-> end` in them no longer skips the fight's infection, experience and the combat rules' `won:` / `lost:`.
 - After a birth the unbirthed creature is forgotten, and `pregnancy.unbirth` reads empty while none is carried (it read 0, so `!= ""` always held).
 - A creature whose ID is also an item's, a character's or an event's plays its own encounter, `defeated` and `victory` scenes; they were looked up under the other definition and never played.
