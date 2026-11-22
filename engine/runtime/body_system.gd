@@ -141,6 +141,16 @@ static func _roll(game, form: String, keep_sex: bool = false) -> void:
 			available.append(part)
 	# With nothing left to change, the body roll still adjusts size and sex.
 	var part: String = "torso" if available.is_empty() else available[game.rng.range_int(0, available.size() - 1)]
+	# The infection rules' `asks when` (Flexible Survival's Microwaved feat): the player is
+	# warned and may refuse this change (SceneRunner, an `infection_ask` frame).
+	if rule(game, "asks when") and game.runner != null:
+		game.runner.ask_infection(form, part, keep_sex)
+		return
+	apply_roll(game, form, part, keep_sex)
+
+
+## The change one infection roll makes to `part` (see _roll).
+static func apply_roll(game, form: String, part: String, keep_sex: bool = false) -> void:
 	match part:
 		"torso":
 			_breasts(game, form)
@@ -255,6 +265,14 @@ static func _attributes(game, form: String) -> void:
 ## The game's infection rules (one `== infection_rules`): conditions that change
 ## how infection treats the player's body. A missing condition is false (or the
 ## given fallback), so without rules infection follows its plain course.
+## A text field of the infection rules, or `fallback`.
+static func text_rule(game, field: String, fallback: String) -> String:
+	var defs: Dictionary = game.content.all_of("infection_rules")
+	if defs.is_empty():
+		return fallback
+	return game.content.typed_value("infection_rules", str(defs.keys()[0]), field, fallback)
+
+
 static func rule(game, field: String, fallback: bool = false) -> bool:
 	var defs: Dictionary = game.content.all_of("infection_rules")
 	if defs.is_empty():

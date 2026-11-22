@@ -159,7 +159,9 @@ static func computed(game, key: String) -> Variant:
 static func stored_default(key: String) -> Variant:
 	if key in FLAGS:
 		return false
-	if key in ["kind", "father", "sired"] or key.begins_with("child_"):
+	# Texts: an unset one reads "" (an unbirthed creature too, so `pregnancy.unbirth != ""`
+	# holds only while one is carried).
+	if key in ["kind", "father", "sired", "unbirth"] or key.begins_with("child_"):
 		return ""
 	if key == "offspring":
 		return []
@@ -244,7 +246,9 @@ static func unbirth(game, creature: String) -> void:
 	_put(game, "self", false)
 	_put(game, "rolled", false)
 	var ovi_level: String = game.level("ovi") if game.content.levels.has("ovi") else ""
-	_put(game, "ovi", ovi_level == "always")
+	# Eggs when the ovi level says always, or when the vore rules' `unbirth eggs when`
+	# holds (the original: the player's own strain lays eggs, Alt Vore.i7x:598-601).
+	_put(game, "ovi", ovi_level == "always" or VoreSystem.holds(game, "unbirth eggs when", false))
 	var span := _range(VoreSystem.rule(game, "unbirth gestation", _rule(game, "gestation", "24 to 48")))
 	_put(game, "gestation", game.rng.range_int(span[0], span[1]))
 	for part in CHILD_PARTS:
@@ -369,9 +373,9 @@ static func after_children(game) -> void:
 		_put(game, "mpreg_count", _num(game, "mpreg_count") + maxi(1, _num(game, "litter")))  # practice at it
 
 
-## The pregnancy is over.
+## The pregnancy is over (an unbirthed creature too: the original's "now ubpreg is false").
 static func finish_birth(game) -> void:
-	for key in ["kind", "father", "ovi", "litter", "self", "rolled"] + CHILD_PARTS.map(func(p): return "child_" + p):
+	for key in ["kind", "father", "ovi", "litter", "self", "rolled", "unbirth"] + CHILD_PARTS.map(func(p): return "child_" + p):
 		game.state.values.erase("pregnancy." + key)
 
 

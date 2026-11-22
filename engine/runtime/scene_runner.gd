@@ -390,7 +390,9 @@ func run() -> void:
 				f["fight"] = {"creature": f.creature, "outcomes": {}, "after": 1}
 				var prepared: Dictionary = f.get("prepared", {})
 				f.erase("prepared")
-				CombatSystem.begin(game, f.creature, prepared)
+				# A meeting that is not a hunt for this creature is a random fight (the original's
+				# Fight, where the creature may strike first; a hunt is a challenge).
+				CombatSystem.begin(game, f.creature, prepared, not f.get("hunted", false))
 				if game.state.combat.result != "" or CombatSystem.auto_fight(game):
 					_finish_fight()
 					continue
@@ -431,6 +433,10 @@ func run() -> void:
 			continue
 		if f.kind == "feat_choice":
 			if _feat_choice_step(f):
+				return
+			continue
+		if f.kind == "infection_ask":
+			if _infection_ask_step(f):
 				return
 			continue
 		if f.kind == "item_choice":
@@ -595,7 +601,7 @@ func run() -> void:
 						f.pc = ins.after
 						continue
 					f["fight"] = ins
-					CombatSystem.begin(game, ins.creature, prepared)
+					CombatSystem.begin(game, ins.creature, prepared, ins.get("random", false))
 					if game.state.combat.result != "" or CombatSystem.auto_fight(game):
 						_finish_fight()
 						continue
@@ -618,6 +624,7 @@ func run() -> void:
 						continue
 					ins = ins.duplicate()
 					ins.creature = CombatSystem.draw(game, pool)
+					ins["random"] = true  # the creature may strike first (CombatSystem.begin)
 					VariantSystem.pick(game, ins.creature)
 					if not ins.get("quiet", false):
 						_encounter_title(ins.creature)
@@ -692,7 +699,11 @@ func _goto(target: String) -> void:
 		"end":
 			# Ends the scene and what played it; in the epilogue only the ending playing
 			# now (the original's "make no decision" in an ending rule), not the epilogue.
-			while not frames.is_empty() and frames[-1].kind != "epilogue":
+			# In a fight's own scenes (its `victory` or `defeated`, a vore scene, and what
+			# they play) it ends those, but the fight's aftermath still follows: loss
+			# infection, experience and the combat rules' `won:` / `lost:` (the original's
+			# "stop the action" only left the say phrase).
+			while not frames.is_empty() and frames[-1].kind not in ["epilogue", "combat_end"]:
 				frames.pop_back()
 		"back":
 			while not frames.is_empty() and frames[-1].kind not in ["menu", "collection"]:
@@ -995,6 +1006,34 @@ func enter_text(text: String) -> bool:
 	return true
 
 
+## An infection about to change a part while the infection rules' `asks when` holds
+## (Flexible Survival's Microwaved): the rules' `ask` text (with `infection.name`, the
+## strain's name, and `infection.part`), then Allow (`allow label`) makes the change
+## and Refuse (`refuse label`) shows `refused` instead.
+func ask_infection(form: String, part: String, keep_sex: bool) -> void:
+	frames.append({"kind": "infection_ask", "form": form, "part": part, "keep_sex": keep_sex, "shown": false})
+	if status == "idle":
+		run()
+
+
+func _infection_ask_step(f: Dictionary) -> bool:
+	if f.shown:
+		frames.erase(f)
+		return false
+	f.shown = true
+	game.set_value("infection.name", game.content.typed_value("form", str(f.form), "name", str(f.form)))
+	game.set_value("infection.part", str(f.part))
+	var ask := BodySystem.text_rule(game, "ask", "")
+	if ask != "":
+		game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(ask, "infection.ask"))})
+	pending = [{"infection_ask": "allow", "enabled": true}, {"infection_ask": "refuse", "enabled": true}]
+	game.emit({"type": "choices", "options": [
+		{"text": BodySystem.text_rule(game, "allow label", "Allow"), "enabled": true},
+		{"text": BodySystem.text_rule(game, "refuse label", "Refuse"), "enabled": true}]})
+	status = "choice"
+	return true
+
+
 func choose_feat(group: String) -> void:
 	frames.append({"kind": "feat_choice", "group": group, "shown": false})
 	if status == "idle":
@@ -1118,6 +1157,14 @@ func choose(index: int) -> bool:
 	elif p.has("item_pick"):
 		frames.erase(f)
 		game.set_value(str(f.path), str(p.item_pick))
+	elif p.has("infection_ask"):
+		frames.erase(f)
+		if p.infection_ask == "allow":
+			BodySystem.apply_roll(game, str(f.form), str(f.part), bool(f.keep_sex))
+		else:
+			var refused := BodySystem.text_rule(game, "refused", "")
+			if refused != "":
+				game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(refused, "infection.refused"))})
 	elif p.has("vore"):
 		frames.erase(f)
 		_vore_do(f, str(p.vore))

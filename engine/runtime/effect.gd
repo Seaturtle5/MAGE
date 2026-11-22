@@ -157,7 +157,7 @@ static var _rules: Array = [
 	["infect_picked", RegEx.create_from_string("^infect picked creature( keeping sex)?$")],
 	["pick", RegEx.create_from_string("^pick random (infectious )?creature(?: tagged (\\w+))?(?: (nearby or outside|nearby|anywhere|in \\w+))?(?: favoring ([a-z0-9_, ]+))?( as a meeting)?$")],
 	# "~ infect collection.entry": the creature or form a value holds.
-	["infect", RegEx.create_from_string("^infect ([a-z_][a-z0-9_]*(?:\\.[a-z0-9_]+)*)(?: (.+?) times?)?( keeping sex)?$")],
+	["infect", RegEx.create_from_string("^infect ([a-z_][a-z0-9_]*(?:\\.[a-z0-9_]+)*)(?: (.+?) times?)?( keeping sex)?( even if not infectious)?$")],
 	["transform", RegEx.create_from_string("^transform into (\\w+)$")],
 	["transform_part", RegEx.create_from_string("^transform (head|face|torso|body|back|arms|legs|ass|tail|cock|cunt|skin) into ([a-z_][a-z0-9_]*(?:\\.[a-z0-9_]+)*)$")],
 	["sex", RegEx.create_from_string("^sex (\\w+) receives (\\w+) from (\\w+)$")],
@@ -551,9 +551,12 @@ static func _match(s: String) -> Dictionary:
 				var times := amount(m.get_string(2)) if m.get_string(2) != "" else {"value": {"op": "num", "v": 1}}
 				if times.has("error"):
 					return {"error": times.error}
+				# "even if not infectious": the original's "now non-infectious entry is false; infect; now
+				# non-infectious entry is true" around a creature that does not infect otherwise.
+				var anyway := m.get_string(4) != ""
 				if "." in m.get_string(1):
-					return {"op": "infect", "form": "", "form_path": m.get_string(1), "times": times, "keep_sex": m.get_string(3) != ""}
-				return {"op": "infect", "form": m.get_string(1), "times": times, "keep_sex": m.get_string(3) != ""}
+					return {"op": "infect", "form": "", "form_path": m.get_string(1), "times": times, "keep_sex": m.get_string(3) != "", "anyway": anyway}
+				return {"op": "infect", "form": m.get_string(1), "times": times, "keep_sex": m.get_string(3) != "", "anyway": anyway}
 			"transform":
 				return {"op": "transform", "form": m.get_string(1)}
 			"transform_part":

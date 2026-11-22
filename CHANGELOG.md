@@ -14,8 +14,18 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - After any visible check, `check.roll` is its d20 and `check.total` the roll plus the bonus, so tiers can read the same throw (`else if check.total > 15:`) instead of rolling again.
 - `~ move X to player` makes a character go along with the player: from then on it is wherever the player is (to talk to, look at and so on), until it is moved elsewhere.
 - `~ this fight infects as X` also decides what a meal (`~ infect enemy` after a vore scene) infects with, and `~ this fight infects as player head` (or another part) names the creature of the strain that part has.
+- Combat rules texts `player seduces`, `seduce fails`, `seduce immune`, `seduce gives up` (the automatic seduction then attacks a creature that cannot be seduced), `throw`, `surprise`, `surprise spotted` and `first shot` (a ranged weapon may fire once before the melee of a random meeting), and `passing floor` (the enemy's least to-hit bonus while the player passes on instinct).
+- `fight.natural_armor` and `fight.bare_armor` set the player's natural protection for a fight, also against blows that ignore armor; `fight.strike_with` tells the `avoid` script whether a blow is physical.
+- `~ infect X even if not infectious`; the infection rules' `infects regardless when`; the infection rules' `asks when` with `ask`, `allow label`, `refuse label` and `refused` let the player refuse each change an infection is about to make.
+- The vore rules' `absorbed` script tells which attribute a meal gave (`vore.absorbed`), and `unbirth eggs when` makes an unbirthed creature an egg.
 
 **Fixed**
+- Only a random meeting can open with the creature's blow; a named fight or a hunted creature never does (the original's challenge).
+- Seduction counts the creature's mind bonus, and the lust penalty of the player's blows after the roll's caps, as in the original.
+- Throwing a fight leaves the player at 1 health, as a loss by injury.
+- `~ infect X` no longer changes the body for a creature marked `infectious: no` or a banned one.
+- `player is fighting` holds in the creature's `victory` and `defeated` scenes too, and `-> end` in them no longer skips the fight's infection, experience and the combat rules' `won:` / `lost:`.
+- After a birth the unbirthed creature is forgotten, and `pregnancy.unbirth` reads empty while none is carried (it read 0, so `!= ""` always held).
 - A creature whose ID is also an item's, a character's or an event's plays its own encounter, `defeated` and `victory` scenes; they were looked up under the other definition and never played.
 - Scenes started together during a running scene (the turn's meters, conditions and hooks inside `~ spend 1 turn`) and those waiting while the player chooses play in the order they were started (hooks in pack load order); they played in reverse, so a later hook's change could be undone by an earlier one.
 - An event without a `name:` plays without a title instead of showing its ID (most walk-in events); a walk-in event also comes up after a leaving event's `~ continue moving` and after the place's `enter:` scene waits for the player, as in the original.

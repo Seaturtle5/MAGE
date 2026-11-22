@@ -422,6 +422,33 @@ func set_value(path: String, v: Variant) -> void:
 		state.values[path] = v
 
 
+## Whether `~ infect X` takes (the original's Infect "X", MultiInfect, Infections.i7x:400-403,
+## 492-518): not with a banned creature, and not with a creature marked `infectious: no`
+## unless the infection rules' `infects regardless when` holds (Flexible Survival: its
+## research bypass, around which the original lifted the flag). X is a
+## creature, or a form: then the creatures of that strain count, and it takes if any of
+## them could; a form no creature has always takes. `anyway` ("~ infect X even if not
+## infectious") lets a creature that does not infect through, as the original's scenes that
+## lifted its flag around the infection.
+func named_infection_takes(id: String, anyway: bool = false) -> bool:
+	var creatures: Array = []
+	if content.has(id, "creature"):
+		creatures = [id]
+	else:
+		for c: String in content.all_of("creature"):
+			if content.typed_value("creature", c, "form", c) == id:
+				creatures.append(c)
+	if creatures.is_empty():
+		return true
+	var bypass := anyway or BodySystem.rule(self, "infects regardless when")
+	for c: String in creatures:
+		if filter_block(CreatureChangeSystem.creature_tags(self, c), true) != "":
+			continue
+		if bypass or creature_field(c, "infectious", "yes") != "no":
+			return true
+	return false
+
+
 ## Relative attribute changes use the source StatChange stamina/health rule.
 func change_value(path: String, delta: int) -> void:
 	if path == "player.stamina":
@@ -679,8 +706,10 @@ func adjective(who: String, adj: String) -> bool:
 		"heat paused":
 			return who == "player" and Condition._truthy(value("player.heat_paused"))
 		"fighting":
-			# The original's inafight: true while a fight is going on.
-			return who == "player" and not state.combat.is_empty() and str(state.combat.get("result", "")) == ""
+			# The original's inafight: true while a fight is going on, and still in the
+			# creature's `victory` or `defeated` scene and the rest of its aftermath (the
+			# original set it back to 0 only once the Combat Menu had returned).
+			return who == "player" and not state.combat.is_empty()
 		"hunting":
 			# The original's ishunting: the meeting going on came from a hunt for that creature.
 			return who == "player" and FightControlSystem.hunting(self)
@@ -1471,6 +1500,8 @@ func apply(e: Dictionary) -> void:
 				var held_creature := form
 				if content.has(form, "creature"):
 					form = creature_field(form, "form", form)
+				if not named_infection_takes(held_creature, e.get("anyway", false)):
+					return
 				for _i in Effect.resolve_amount(e.times, self):
 					state.values["infection.bypass"] = content.has(held_creature, "creature") and creature_field(held_creature, "research bypass", "no") == "yes"
 					BodySystem.infect(self, form, false, e.get("keep_sex", false))
@@ -1482,6 +1513,9 @@ func apply(e: Dictionary) -> void:
 				if form == "":
 					return
 			var source := str(value("picked.creature")) if e.form == "@picked" else form
+			# "~ infect with player body" infects with a strain the player already has: no creature check.
+			if e.get("part", "") == "" and not named_infection_takes(source, e.get("anyway", false)):
+				return
 			for _i in Effect.resolve_amount(e.times, self):
 				state.values["infection.bypass"] = content.has(source, "creature") and creature_field(source, "research bypass", "no") == "yes"
 				BodySystem.infect(self, form, false, e.get("keep_sex", false))

@@ -76,7 +76,10 @@ static func prepare(game, id: String) -> Dictionary:
 
 
 ## Starts the fight `prepare` made ready (prepares it now when none is given).
-static func begin(game, id: String, prepared: Dictionary = {}) -> void:
+## `random`: a random meeting (the original's Fight, not a challenge of a named
+## or hunted creature): only then can the creature strike first, and a ranged
+## weapon get a shot in before the melee (Fighting.i7x:73-98).
+static func begin(game, id: String, prepared: Dictionary = {}, random: bool = false) -> void:
 	if id not in game.state.encountered:
 		game.state.encountered.append(id)
 	game.state.combat = prepared if str(prepared.get("creature", "")) == id else prepare(game, id)
@@ -86,15 +89,36 @@ static func begin(game, id: String, prepared: Dictionary = {}) -> void:
 		game.state.combat.result = "won by seduction"
 	if game.state.combat.result != "":
 		return
-	# Fighting.i7x:73-88: an alert, agile creature can strike first.
-	var surprise: int = (int(game.value("player.perception")) - 10) / 2 - (stat(game, id, "dexterity") - 10) / 2
-	if bonus_of(game, "no_surprise") == 0 and surprise + game.rng.range_int(1, 20) < 6:
-		game.notice("The creature gets the drop on you!", false)
-		_retaliate(game)
+	if random:
+		_opening(game, id)
 	if game.state.combat.result == "":
 		FightActionSystem.turn_starts(game)  # hooks `on: player's turn`
 	if game.state.combat.result == "":
 		show(game)
+
+
+## The opening of a random meeting (Fighting.i7x:73-98): an alert, agile creature
+## can strike first (perception against its dexterity and a d20 below 6), unless
+## `fight.no_surprise` is set, when the rules' `surprise spotted` text says the
+## player saw it coming; then a ranged weapon may fire once before the melee (a
+## second roll above 15, with the rules' `first shot` text; without that text, no shot).
+static func _opening(game, id: String) -> void:
+	var edge: int = (int(game.value("player.perception")) - 10) / 2 - (stat(game, id, "dexterity") - 10) / 2
+	if edge + game.rng.range_int(1, 20) < 6:
+		if bonus_of(game, "no_surprise") != 0:
+			if rule(game, "surprise spotted", "") != "":
+				game.notice(rule_text(game, "surprise spotted", ""), false)
+		else:
+			game.notice(rule_text(game, "surprise", "The creature gets the drop on you!"), false)
+			_retaliate(game)
+	if game.state.combat.result != "" or rule(game, "first shot", "") == "":
+		return
+	var w := ItemSystem.weapon(game)
+	if str(w.type) != "ranged" or edge + game.rng.range_int(1, 20) <= 15:
+		return
+	game.set_value("fight.weapon_name", ItemSystem.item_name(game, str(w.id)))
+	game.notice(rule_text(game, "first shot", ""), false)
+	player_attack(game)
 
 
 static func show(game) -> void:
@@ -114,12 +138,15 @@ static func show(game) -> void:
 
 
 ## `penalty` is subtracted after capping, as the weapon size penalty is.
-static func _roll(game, label: String, bonus: int, enemy: bool = false, flee: bool = false, penalty: int = 0) -> bool:
+## `least`: after the caps, the bonus is at least this (the enemy's roll while the
+## player passes on instinct).
+static func _roll(game, label: String, bonus: int, enemy: bool = false, flee: bool = false, penalty: int = 0, least: int = -1000) -> bool:
 	# `harder rolls when` (combat rules): the player's roll caps drop and the enemy's rise.
 	var hard: bool = holds(game, "harder rolls when")
 	var lower := -22 if hard == enemy else -25
 	var upper := 19 if hard == enemy else 16
 	bonus = maxi(lower, bonus) if flee else clampi(bonus, lower, upper)
+	bonus = maxi(least, bonus)
 	bonus -= penalty
 	var roll: int = game.rng.range_int(1, 50)
 	game.emit({"type": "roll", "text": "%s: 1d50(%d) %+d = %d vs >20" % [label, roll, bonus, roll + bonus]})
@@ -150,7 +177,12 @@ static func auto_fight(game) -> bool:
 		var c: Dictionary = game.state.combat
 		if c.is_empty() or c.result != "":
 			break
-		act(game, "struggle" if c.grappled else action)
+		# Seducing a creature that cannot be seduced: once refused, the instincts attack
+		# instead (Alt Combat.i7x:255-260, 633-635), with the rules' `seduce gives up` text.
+		var this := action
+		if action == "seduce" and c.vars.has("seduce_refused"):
+			this = "attack"
+		act(game, "struggle" if c.grappled else this)
 	return game.state.combat.is_empty() or game.state.combat.result != ""
 
 
@@ -164,27 +196,20 @@ static func act(game, action: String) -> bool:
 		_grapple(game)
 	else:
 		var id: String = c.creature
-		var level := int(game.value("player.level"))
-		var enemy_level := number(game, id, "level", 1)
 		match action:
-			"submit", "throw":
-				c.result = "lost by submitting" if action == "submit" else "lost"
+			"submit":
+				c.result = "lost by submitting"
+			"throw":
+				# Alt Combat.i7x:850-854: the player lets themselves be beaten down, a loss by
+				# injury that leaves them at 1 health, with the rules' `throw` text.
+				if rule(game, "throw", "") != "":
+					game.notice(rule_text(game, "throw", ""), false)
+				game.set_value("player.hp", 0)
+				c.result = "lost"
 			"attack":
 				player_attack(game)
 			"seduce":
-				var immune: bool = game.creature_field(id, "seduction immune", "no") == "yes"
-				var defense := 20 - int(c.libido) / 3 + enemy_level * 2
-				var hit := _roll(game, "Seduce", int(game.value("player.perception")) + level * 2 + bonus_of(game, "seduce_bonus") - defense - int(c.penalty))
-				if hit and not immune:
-					var gain: int = (int(game.value("player.charisma")) / 3) * game.rng.range_int(70, 130) / 100
-					if game.rng.chance(game.role_number("morale"), 200):
-						gain *= 2
-					c.libido = int(c.libido) + gain
-					game.notice("Enemy lust +%d." % gain, false)
-					if int(c.libido) - int(c.penalty) >= 100:
-						c.result = "won by seduction"
-				elif immune:
-					game.notice("This creature is immune to seduction.", false)
+				player_seduce(game)
 			"flee":
 				player_flee(game)
 			"pass":
@@ -249,6 +274,42 @@ static func player_attack(game) -> void:
 		hooks(game, "player hits")
 		if int(c.hp) <= 0 and c.result == "":
 			c.result = "won"
+
+
+## The player's seduction (Alt Combat.i7x:588-638): perception and level against
+## the creature's lust, level and mind bonus, capped like any roll, then the lust the
+## player's blows took away (its penalty) counts against it. A hit raises its lust by
+## a third of charisma (70-130 %), doubled by a morale roll (`fight.motivated`);
+## the rules' `player seduces` says it with `[fight.dealt]`, `seduce fails` and
+## `seduce immune` the misses. A creature immune to seduction is never moved.
+static func player_seduce(game) -> void:
+	var c: Dictionary = game.state.combat
+	if c.is_empty() or c.result != "":
+		return
+	var id: String = c.creature
+	var immune: bool = game.creature_field(id, "seduction immune", "no") == "yes"
+	var defense := 20 - int(c.libido) / 3 + number(game, id, "level", 1) * 2 + number(game, id, "mind bonus", 0)
+	var bonus: int = int(game.value("player.perception")) + int(game.value("player.level")) * 2 + bonus_of(game, "seduce_bonus") - defense
+	var hit := _roll(game, "Seduce", bonus, false, false, int(c.penalty))
+	if hit and not immune:
+		var gain: int = (int(game.value("player.charisma")) / 3) * game.rng.range_int(70, 130) / 100
+		var motivated: bool = game.rng.chance(game.role_number("morale"), 200)
+		if motivated:
+			gain *= 2
+		c.libido = int(c.libido) + gain
+		game.set_value("fight.dealt", gain)
+		game.set_value("fight.motivated", motivated)
+		game.notice(rule_text(game, "player seduces", "Enemy lust +[fight.dealt]."), false)
+		if int(c.libido) - int(c.penalty) >= 100:
+			c.result = "won by seduction"
+	elif immune:
+		game.notice(rule_text(game, "seduce immune", "This creature is immune to seduction."), false)
+		if auto_action(game) == "seduce" and not c.vars.has("seduce_refused"):
+			c.vars["seduce_refused"] = 1  # the automatic seduction attacks from now on (auto_fight)
+			if rule(game, "seduce gives up", "") != "":
+				game.notice(rule_text(game, "seduce gives up", ""), false)
+	elif rule(game, "seduce fails", "") != "":
+		game.notice(rule_text(game, "seduce fails", ""), false)
 
 
 ## The player's attempt to get away (the Flee button, or `~ try to flee`):
@@ -381,6 +442,9 @@ static func hit_roll(game, attribute: String = "dexterity") -> bool:
 	var rules := rules_id(game)
 	if rules != "" and game.content.program("combat_rules:%s#avoid" % rules) != null:
 		c.vars.erase("avoided")
+		# What the blow is rolled with (dexterity, or another attribute for a mental attack),
+		# so the script can leave physical dodges out of a mental attack.
+		c.vars["strike_with"] = attribute
 		_play(game, game.content.program("combat_rules:%s#avoid" % rules))
 		if Condition._truthy(c.vars.get("avoided", false)):
 			c.vars.erase("avoided")
@@ -397,7 +461,15 @@ static func hit_roll(game, attribute: String = "dexterity") -> bool:
 		# A mental attack (the original's intstrike): its mind bonus against the player's.
 		bonus = stat(game, id, attribute) + number(game, id, "level", 1) * 2 + number(game, id, "mind bonus", 0) - 10
 		bonus -= int(game.value("player." + attribute)) + int(game.value("player.level")) * 2 + bonus_of(game, "mind_bonus") - 10
-	return _roll(game, "Enemy attack", bonus, true)
+		# Flash works against a mental attack too (Alt Combat.i7x:1752-1754).
+		bonus -= bonus_of(game, "dodge_now")
+		c.vars.erase("dodge_now")
+	# The rules' `passing floor`: while the player's instincts pass every round, the
+	# enemy's bonus is at least this (Alt Combat.i7x:999, "min. 30% chance to hit").
+	var least := -1000
+	if rule(game, "passing floor", "") != "" and auto_action(game) == "pass":
+		least = int(rule(game, "passing floor", "0"))
+	return _roll(game, "Enemy attack", bonus, true, false, 0, least)
 
 
 ## The random part of a creature's blow, in percent: from its `damage low`
@@ -427,10 +499,16 @@ static func roll_damage(game, id: String, percent: int) -> int:
 static func strike(game, damage: int, armor: String = "normal", say: bool = true) -> void:
 	if FightControlSystem.take_cancelled_blow(game):
 		return  # the attack text said `~ cancel blow`
-	var result := ItemSystem.absorb(game, damage, 100, armor != "no shield")
+	# The player's natural protection (`fight.natural_armor`, 100 unless the rules'
+	# `fight starts` sets it: the original's plnatarmor, 625 with Toughened); against a
+	# blow that ignores armor only `fight.bare_armor` counts (its noarmorabsorbancy,
+	# rounded to the nearest point), none when it is 0.
+	var natural := bonus_of(game, "natural_armor")
+	var result := ItemSystem.absorb(game, damage, natural if natural > 0 else 100, armor != "no shield")
 	var taken := int(result.taken)
 	if armor == "no armor":
-		taken = damage
+		var bare := bonus_of(game, "bare_armor")
+		taken = damage if bare <= 0 else (damage * 1000 / (100 + int(sqrt(bare))) + 5) / 10
 	elif armor == "area":
 		taken = damage - (int(result.prevented) + 1) / 2
 	game.state.combat.vars["damage"] = damage

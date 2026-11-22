@@ -146,7 +146,8 @@ static func perform(game, kind: String) -> void:
 
 ## Stat absorption (the original's, Alt Vore.i7x:160-188): one attribute the
 ## creature has more of than the player, and at least the rules' `absorb above`
-## (an expression), rises by 1.
+## (an expression), rises by 1. The rules' `absorbed` script tells it, with the
+## attribute in `vore.absorbed` (strength, dexterity ...); without it, a short notice.
 static func absorb_stat(game, quiet: bool) -> void:
 	var creature: String = game.current_creature()
 	if creature == "":
@@ -160,8 +161,13 @@ static func absorb_stat(game, quiet: bool) -> void:
 	if pool.is_empty():
 		return
 	var stat: String = pool[game.rng.range_int(0, pool.size() - 1)]
+	var told := program(game, "absorbed")
+	if told != null and not quiet:
+		game.state.values["vore.absorbed"] = stat
+		game.runner.play_now(told.id)
 	game.change_value("player." + stat, 1)
-	game.notice("%s +1" % stat.capitalize(), quiet)
+	if told == null or quiet:
+		game.notice("%s +1" % stat.capitalize(), quiet)
 
 
 ## Infection with the creature being fought now (its form, or its cross infection).

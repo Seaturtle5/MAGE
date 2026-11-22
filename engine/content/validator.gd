@@ -999,6 +999,12 @@ func _check_levels() -> void:
 				continue
 			if name.ends_with(" when"):
 				_check_condition_text(f.value, f.line, "infection_rules:" + id)
+			elif name in ["ask", "allow label", "refuse label", "refused"]:
+				var t := TextTemplate.compile(f.value)
+				if t.has("error"):
+					_err(f.line, "%s: %s" % [name.capitalize(), t.error])
+				else:
+					_check_template(t, f.line, "infection_rules:" + id)
 			elif name.ends_with(" chance"):
 				if not RegEx.create_from_string("^\\d+ in \\d+$").search(f.value):
 					_err(f.line, "%s is written 'N in M'." % name.capitalize())
@@ -1162,7 +1168,10 @@ func _check_levels() -> void:
 					_check_path(p, d.fields["level limit"].line)
 		if d.fields.has("unarmed damage") and (not d.fields["unarmed damage"].value.is_valid_int() or int(d.fields["unarmed damage"].value) < 0):
 			_err(d.fields["unarmed damage"].line, "Unarmed damage must be a whole number of 0 or more.")
-		for f in ["unarmed attack", "player hits", "flee", "flee fails"]:
+		if d.fields.has("passing floor") and not d.fields["passing floor"].value.is_valid_int():
+			_err(d.fields["passing floor"].line, "Passing floor must be a whole number.")
+		for f in ["unarmed attack", "player hits", "flee", "flee fails", "surprise", "surprise spotted", "first shot",
+				"player seduces", "seduce fails", "seduce immune", "seduce gives up", "throw"]:
 			if d.fields.has(f):
 				var t := TextTemplate.compile(d.fields[f].value)
 				if t.has("error"):
