@@ -20,6 +20,11 @@ extends RefCounted
 ## in a fight does: the enemy acts next. `[if ...]` hides an option while the
 ## condition does not hold, `[always shown]` shows it greyed out instead.
 ##
+## Use limits: `[once a fight]` or `[3 times a fight]` (uses in one fight, a
+## second stage included), `[every 3 rounds]` (usable again 3 rounds after its
+## last use). A limited action that cannot be used now is shown greyed out,
+## with its uses left or the rounds until it is ready.
+##
 ## Hooks: `on: player's turn` plays at the start of each of the player's turns
 ## (before the choice; `enemy.round` is the round), `on: enemy below 50%` once a
 ## fight when the enemy's health drops below that share of its most, after the
@@ -78,9 +83,30 @@ static func offered(game) -> Array:
 				continue
 			var key := "%s@%d" % [menu_id, i]
 			var label := TextTemplate.compile(str(o.label), "fight_action:" + key)
-			out.append({"key": key, "enabled": ok, "description": str(o.description),
-				"label": TextTemplate.plain(game.render(label)) if not label.has("error") else str(o.label)})
+			var entry := {"key": key, "enabled": ok, "description": str(o.description),
+				"label": TextTemplate.plain(game.render(label)) if not label.has("error") else str(o.label)}
+			# Use limits: uses left this fight (-1: no limit), rounds until it can be used again.
+			var uses := int(o.get("uses", 0))
+			var used := int((c.get("action_uses", {}) as Dictionary).get(key, 0))
+			entry["uses_left"] = maxi(0, uses - used) if uses > 0 else -1
+			var every := int(o.get("every", 0))
+			var last: Variant = (c.get("action_last", {}) as Dictionary).get(key)
+			entry["ready_in"] = maxi(0, int(last) + every - int(c.round)) if every > 0 and last != null else 0
+			if entry.uses_left == 0 or entry.ready_in > 0:
+				entry.enabled = false
+			out.append(entry)
 	return out
+
+
+## Counts a use of a fight action for its limits (`[once a fight]`, `[every N rounds]`).
+static func _record_use(game, key: String) -> void:
+	var c: Dictionary = game.state.combat
+	var uses: Dictionary = c.get("action_uses", {})
+	uses[key] = int(uses.get(key, 0)) + 1
+	c["action_uses"] = uses
+	var last: Dictionary = c.get("action_last", {})
+	last[key] = int(c.round)
+	c["action_last"] = last
 
 
 ## Plays a fight action chosen by the player (its key from offered()): the
@@ -93,18 +119,41 @@ static func start(runner, key: String) -> bool:
 			chosen = true
 	if not chosen:
 		return false
+	_record_use(game, key)
 	runner.frames.append({"kind": "combat_item_end"})
 	runner._push(key, {})
 	runner.run()
 	return true
 
 
-## At the start of each of the player's turns: the low-health hooks, then the
-## hooks `on: player's turn`. Either may end the fight.
+## At the start of each of the player's turns: the player's conditions that
+## last fight rounds, the low-health hooks, then the hooks `on: player's turn`.
+## Any may end the fight. While a condition with `skips turn: yes` holds, the
+## player's turn passes by itself and the round goes on.
 static func turn_starts(game) -> void:
 	var c: Dictionary = game.state.combat
-	if c.is_empty() or str(c.get("result", "")) != "":
-		return
+	for i in 100:  # a stun of the player that never ends cannot hang the game
+		if c.is_empty() or str(c.get("result", "")) != "":
+			return
+		var skip := FightConditionSystem.turn_starts(game, false)
+		if c.result != "":
+			return
+		_turn_hooks(game)
+		if c.result != "" or not skip:
+			return
+		FightConditionSystem.turn_ends(game, false)
+		check_below(game)
+		if c.result == "":
+			CombatSystem.player_round_end(game)
+		if c.result == "":
+			CombatSystem._retaliate(game)
+		c.round = int(c.round) + 1
+	game.warn("The player lost 100 turns in a row to a condition; the fight goes on with the player's turn.")
+
+
+## The low-health hooks, then the hooks `on: player's turn`.
+static func _turn_hooks(game) -> void:
+	var c: Dictionary = game.state.combat
 	check_below(game)
 	if c.result != "":
 		return
@@ -159,6 +208,7 @@ static func become(game, id: String) -> void:
 	if not game.content.has(id, "creature"):
 		game.warn("There is no creature '%s' to become." % id)
 		return
+	FightConditionSystem.clear(game, false)  # the first creature's conditions end with it
 	VariantSystem.pick(game, id)
 	c.creature = id
 	c.overrides = {}
@@ -190,23 +240,29 @@ static func become(game, id: String) -> void:
 ## Fight actions (written on a definition or added by an extension) and the fight hooks.
 static func check(v) -> void:
 	for menu_id: String in v.db.menus:
-		if not menu_id.ends_with("." + FIELD):
-			continue
 		var menu: Dictionary = v.db.menus[menu_id]
 		var def: FscParser.Definition = menu.def
-		v._path = def.path
 		var id := menu_id.trim_suffix("." + FIELD)
-		var types: Array = SOURCES.filter(func(t: String) -> bool: return v.db.has(id, t))
+		var types: Array = SOURCES.filter(func(t: String) -> bool: return v.db.has(id, t)) if menu_id.ends_with("." + FIELD) else []
+		if types.is_empty():
+			# Use limits belong to fight actions only.
+			for o: Dictionary in menu.get("options", []):
+				if int(o.get("uses", 0)) > 0 or int(o.get("every", 0)) > 0:
+					v._path = def.path
+					v._err(int(o.line), "Use limits ([once a fight], [N times a fight], [every N rounds]) only work on fight actions.")
+			continue
+		v._path = def.path
 		if types.size() > 1:
 			v._err(def.line, "%s and %s %s both have fight actions under one ID; give one of them another ID." % [
 				" and ".join(types.slice(0, -1).map(func(t: String) -> String: return "%s %s" % [t, id])), types[-1], id])
-		elif types.is_empty():
-			continue  # a menu of another kind that happens to end so
 		if types.has("character") and not v.db.get_def("character", id).fields.has("companion"):
 			v._warn(def.line, "%s has no companion: block, so it never follows the player and its fight actions are never offered." % id)
 		var options: Array = menu.get("options", [])
 		if options.is_empty():
 			v._err(def.line, "'fight actions:' needs options: '* Label' with what happens indented below.")
+		for o: Dictionary in options:
+			if o.has("limit_error"):
+				v._err(int(o.line), str(o.limit_error))
 		for i in options.size():
 			var prog: Program = v.db.program("%s@%d" % [menu_id, i])
 			if prog == null:

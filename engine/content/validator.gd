@@ -668,8 +668,9 @@ func _check_conditions() -> void:
 	for id in db.all_of("condition"):
 		var d: FscParser.Definition = db.get_def("condition", id)
 		_path = d.path
-		if d.fields.has("blocks rest") and d.fields["blocks rest"].value not in ["yes", "no"]:
-			_err(d.fields["blocks rest"].line, "Blocks rest must be yes or no.")
+		for flag in ["blocks rest", "skips turn"]:
+			if d.fields.has(flag) and d.fields[flag].value not in ["yes", "no"]:
+				_err(d.fields[flag].line, "%s must be yes or no." % (flag[0].to_upper() + flag.substr(1)))
 		if not d.fields.has("while active"):
 			continue
 		for l in d.fields["while active"].children:
@@ -685,8 +686,12 @@ func _check_conditions() -> void:
 				_check_path(e.path, l.number)
 			elif e.op == "change":
 				_check_effect(e, l.number, id)
-				if e.path not in Game.ATTRIBUTES.map(func(stat): return "player." + stat):
-					_err(l.number, "Relative 'while active' modifiers currently support the six player attributes only.")
+				# The six player attributes, and in a fight the creature's numbers and the
+				# player's fight bonuses (a condition that lasts fight rounds).
+				var fight_paths: Array = CombatSystem.ENEMY_NUMBERS.map(func(n: String) -> String: return "enemy." + n) \
+					+ CombatSystem.PLAYER_BONUSES.map(func(n: String) -> String: return "fight." + n)
+				if e.path not in Game.ATTRIBUTES.map(func(stat): return "player." + stat) and e.path not in fight_paths:
+					_err(l.number, "Relative 'while active' modifiers support the six player attributes, and for a condition in a fight the enemy's numbers (enemy.damage ...) and the player's fight bonuses (fight.hit_bonus ...).")
 
 
 func _check_scavenge_rules() -> void:
@@ -1547,6 +1552,7 @@ func _check_programs() -> void:
 			var field := str(pid).get_slice("#", 1)
 			# A creature's combat scripts, and the options of its `attacks:` menu.
 			var combat_script: bool = (type == "creature" and field in COMBAT_SCRIPTS) or (type == "character" and field == "companion attack") or \
+				(type == "condition" and field == "each round") or \
 				(str(pid).contains(".attacks@") and db.has(str(pid).get_slice(".attacks@", 0), "creature"))
 			if (type == "location" and field in ["description", "presence", "scent"]) or (type == "quest" and field == "journal") or combat_script or (type == "condition" and field == "rest refusal") or type in ["door", "rest_rules", "help"]:
 				# A creature's combat scripts may also change values as they land (a roll, lust, a blow).
@@ -1755,6 +1761,8 @@ func _check_instruction(ins: Dictionary, owner: String) -> void:
 					_check_condition(o.cond, o.line, owner)
 				if not o.label.has("error"):
 					_check_template(o.label, o.line, owner)
+				if o.get("limited", false):
+					_err(o.line, "Use limits ([once a fight], [N times a fight], [every N rounds]) only work on fight actions.")
 
 
 func _check_target(target: String, line: int) -> void:

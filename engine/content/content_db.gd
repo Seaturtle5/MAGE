@@ -121,7 +121,7 @@ const SCHEMA := {
 	"meter": {"name": "text", "value": "text", "decay": "text", "stages": "fields", "limit": "text", "at limit": "script",
 		"source": "meta"},
 	"condition": {"name": "text", "shows": "text", "while active": "effects", "each turn": "script", "ends": "script",
-		"enters": "script", "still": "script", "each update": "script",
+		"enters": "script", "still": "script", "each update": "script", "each round": "script", "skips turn": "text",
 		"blocks rest": "text", "rest refusal": "script",
 		"source": "meta"},
 	## Heat: one strain's cycle (Needy Heat), and the one active policy.

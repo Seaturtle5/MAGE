@@ -33,6 +33,9 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `~ end condition X` ends a condition now, undoing its `while active` (with its `ends:` unless quietly).
 - Settings: Pictures (shown or hidden) and Artists (hide the pictures of chosen artists), kept for every game.
 - A companion's `guards rests: yes` keeps a rest from being interrupted while it follows the player (the bedding's line then ends with a full stop), and hooks `on: resting` play when a rest goes ahead, before its healing and its two turns, with page breaks if they like.
+- Fight actions can be limited: `[once a fight]`, `[3 times a fight]` and `[every 3 rounds]`; a used or waiting action is shown greyed out with its uses left or rounds to wait.
+- Conditions can last fight rounds, on the player (`~ condition rage for 2 rounds`) or on the enemy (`~ enemy condition burning for 3 rounds`, `enemy has condition burning`): `each round:` plays at the start of each of the holder's turns, `skips turn: yes` costs it the turn (a stun), and they end with the fight. The fight screen shows them.
+- A condition's `while active:` may change the enemy's numbers (`enemy.damage - 2`) and the player's fight bonuses (`fight.hit_bonus + 3`) while it lasts.
 
 **Fixed**
 - `~ feat + X` plays the feat's `gained:`, as a feat chosen at a level-up does; `quietly` only adds the feat.

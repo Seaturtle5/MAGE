@@ -16,7 +16,8 @@ const TAB_WIDTH := 4
 
 static var _header_re := RegEx.create_from_string("^==\\s+(?:(extend|replace)\\s+)?(\\w+)\\s+([a-z0-9_.\\-]+)\\s*$")
 static var _field_re := RegEx.create_from_string("^([A-Za-z][A-Za-z0-9 _]*?)\\s*:(?:\\s+(.*))?$")
-static var _choice_suffix_re := RegEx.create_from_string("\\s*\\[(if [^\\[\\]]+|then leave|always shown|not yet implemented|number -?\\d+ to -?\\d+)\\]\\s*$")
+static var _limit_suffix_re := RegEx.create_from_string("\\s*\\[((?:once|\\d+ times) (?:a|per) fight|every \\d+ (?:rounds?|turns?))\\]\\s*$")
+static var _choice_suffix_re := RegEx.create_from_string("\\s*\\[(if [^\\[\\]]+|then leave|always shown|not yet implemented|number -?\\d+ to -?\\d+|(?:once|\\d+ times) (?:a|per) fight|every \\d+ (?:rounds?|turns?))\\]\\s*$")
 ## "fight wolf:", "fight goblin (female):", and fights in a row: "fight leopardman 2 times:",
 ## "fight pink_gel, blue_gel, purple_gel:" (until one is lost or fled); "fight wolf away from
 ## home:" meets the creature away from its usual place (`fight is away from home` in its texts);
@@ -394,9 +395,24 @@ class _ScriptParser:
 			node.options.append(option(l))
 		return node
 
+	## A fight action's use limit: "once a fight", "3 times a fight" (uses in one
+	## fight), "every 3 rounds" (usable again 3 rounds after its last use). A wrong
+	## number is kept for the validator to report (the menu fields' parse is not
+	## where errors are collected).
+	static func _limit_tag(opt: Dictionary, tag: String) -> void:
+		if tag.ends_with(" fight"):
+			opt.uses = 1 if tag.begins_with("once") else int(tag.get_slice(" ", 0))
+			if opt.uses < 1:
+				opt["limit_error"] = "A use limit needs at least 1 use: [once a fight] or [2 times a fight]."
+		else:
+			opt.every = int(tag.get_slice(" ", 1))
+			if opt.every < 2:
+				opt["limit_error"] = "[every N rounds] needs 2 rounds or more; an action without it can be used every round."
+
 	func option(l: Line) -> Dictionary:
 		var label := l.text.substr(1).strip_edges()
-		var opt := {"line": l.number, "label": "", "description": "", "condition": "", "then_leave": false, "always_shown": false, "not_implemented": false, "number": null}
+		var opt := {"line": l.number, "label": "", "description": "", "condition": "", "then_leave": false, "always_shown": false, "not_implemented": false, "number": null,
+			"uses": 0, "every": 0}
 		while true:
 			var m := FscParser._choice_suffix_re.search(label)
 			if m == null:
@@ -411,6 +427,8 @@ class _ScriptParser:
 				opt.always_shown = true
 			elif tag == "not yet implemented":
 				opt.not_implemented = true
+			elif tag.ends_with(" fight") or tag.begins_with("every "):
+				_limit_tag(opt, tag)
 			else:
 				var parts := tag.split(" ")
 				opt.number = [int(parts[1]), int(parts[3])]
@@ -418,6 +436,13 @@ class _ScriptParser:
 		if dash >= 0:
 			opt.description = label.substr(dash + 4).strip_edges()
 			label = label.substr(0, dash).strip_edges()
+			# A fight action's use limits may also stand before the description ("* Rake [once a fight] -- Claw it.").
+			while true:
+				var lm := FscParser._limit_suffix_re.search(label)
+				if lm == null:
+					break
+				label = label.substr(0, lm.get_start()).strip_edges()
+				_limit_tag(opt, lm.get_string(1))
 		opt.label = label
 		if label.is_empty():
 			result.error(l.number, "A choice needs a label after '*'.")

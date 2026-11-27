@@ -2533,7 +2533,8 @@ func _sheet_stats(s: Dictionary) -> Control:
 				tip = game.content.typed_value("condition", id, "shows")
 			var turns := int(game.state.conditions[id].get("remaining", 0))
 			if turns > 0 and turns < 1 << 29:
-				tip += ("\n" if tip != "" else "") + "%d turn%s left" % [turns, "" if turns == 1 else "s"]
+				var unit := "round" if game.state.conditions[id].get("rounds", false) else "turn"
+				tip += ("\n" if tip != "" else "") + "%d %s%s left" % [turns, unit, "" if turns == 1 else "s"]
 			conds.add_child(_chip(game.content.typed_value("condition", id, "name", id), tip, FsTheme.INFO))
 		col.add_child(conds)
 	return col
@@ -3285,6 +3286,18 @@ func _show_combat(event: Dictionary) -> void:
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(num)
 	choices_box.add_child(grid)
+	# Conditions that last fight rounds, on the foe and on the player.
+	for side: Array in [[event.get("enemy_conditions", []), str(event.name), FsTheme.BAD], [event.get("conditions", []), "You", FsTheme.INFO]]:
+		if (side[0] as Array).is_empty():
+			continue
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 6)
+		row.add_theme_constant_override("v_separation", 4)
+		row.add_child(FsTheme.heading(side[1], 13, FsTheme.TEXT_DIM))
+		for fc: Dictionary in side[0]:
+			var rounds := int(fc.rounds)
+			row.add_child(_chip("%s · %d" % [str(fc.name), rounds], "%d round%s left" % [rounds, "" if rounds == 1 else "s"], side[2]))
+		choices_box.add_child(row)
 	choices_box.add_child(_gap(4))
 	if event.grappled:
 		choices_box.add_child(FsTheme.label("You are held fast. Struggle to slip free.", 16, FsTheme.BAD))
@@ -3317,6 +3330,15 @@ func _show_combat(event: Dictionary) -> void:
 		var fa_button := Button.new()
 		fa_button.text = str(fa.label)
 		fa_button.tooltip_text = str(fa.description)
+		# Use limits: rounds until it is ready, or the uses left this fight.
+		var ready_in := int(fa.get("ready_in", 0))
+		var uses_left := int(fa.get("uses_left", -1))
+		if ready_in > 0:
+			fa_button.text += "  (ready in %d)" % ready_in
+		elif uses_left == 0:
+			fa_button.text += "  (used)"
+		elif uses_left > 0:
+			fa_button.text += "  (%d left)" % uses_left
 		fa_button.disabled = not fa.enabled
 		fa_button.custom_minimum_size = Vector2(180, 46)
 		var key: String = fa.key

@@ -15,7 +15,8 @@ extends RefCounted
 ##   jump      {"to": index}
 ##   unless    {"cond": compiled, "to": index}   jump when the condition is false
 ##   choices   {"options": [{"label", "description", "cond", "then_leave",
-##              "always_shown", "to": index}], "after": index}
+##              "always_shown", "limited" (a fight action's use limit, only
+##              valid there), "to": index}], "after": index}
 ##   fight     {"creature", "variant", "outcomes": {name: index}, "after": index}
 ##             fights in a row add "creatures" (a list) or "times" (an expression),
 ##             and "each": index of the block played before each fight (-1 for none);
@@ -140,7 +141,8 @@ func _choices(n: Dictionary) -> void:
 		if label.has("error"):
 			_error(o.line, label.error)
 		var opt := {"label": label, "description": o.description, "then_leave": o.then_leave,
-			"always_shown": o.always_shown, "not_implemented": o.get("not_implemented", false), "line": o.line, "cond": {}, "to": code.size()}
+			"always_shown": o.always_shown, "not_implemented": o.get("not_implemented", false), "line": o.line, "cond": {}, "to": code.size(),
+			"limited": int(o.get("uses", 0)) > 0 or int(o.get("every", 0)) > 0}
 		if o.condition != "":
 			opt.cond = _cond(o.condition, o.line)
 		options.append(opt)

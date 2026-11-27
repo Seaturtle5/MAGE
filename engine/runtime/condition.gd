@@ -48,7 +48,7 @@ static var _rules: Array = [
 	# "gift.item is tagged milky": the item (or creature) a value holds carries the tag.
 	["value_tagged", RegEx.create_from_string("^([a-z0-9_]+\\.[a-z0-9_.]+) is (not )?tagged (\\w+)$")],
 	["since", RegEx.create_from_string("^since ([a-z0-9_.]+) (>=|<=|>|<|=) (\\d+) turns?$")],
-	["has_condition", RegEx.create_from_string("^player (has|does not have) condition (\\w+)$")],
+	["has_condition", RegEx.create_from_string("^(player|enemy) (has|does not have) condition (\\w+)$")],
 	["feat", RegEx.create_from_string("^(\\w+) (has|does not have) feat (\\w+)$")],
 	["trait", RegEx.create_from_string("^(\\w+) (has|does not have) trait (\\w+)$")],
 	["had_sex", RegEx.create_from_string("^(\\w+) (has had|has not had) sex$")],
@@ -275,7 +275,7 @@ static func _predicate(words: PackedStringArray) -> Dictionary:
 			"since":
 				return {"op": "since", "path": m.get_string(1), "cmp": m.get_string(2), "n": int(m.get_string(3))}
 			"has_condition":
-				return {"op": "has_condition", "id": m.get_string(2), "neg": m.get_string(1) != "has"}
+				return {"op": "has_condition", "id": m.get_string(3), "neg": m.get_string(2) != "has", "enemy": m.get_string(1) == "enemy"}
 			"feat", "trait":
 				return {"op": rule[0], "who": m.get_string(1), "id": m.get_string(3), "neg": m.get_string(2) != "has"}
 			"had_sex":

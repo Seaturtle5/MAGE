@@ -614,6 +614,8 @@ func ask(node: Dictionary) -> bool:
 			var known_id: String = current_creature() if node.creature == "enemy" else node.creature
 			return creature_field(known_id, "name known", "no") == "yes"
 		"has_condition":
+			if node.get("enemy", false):
+				return FightConditionSystem.enemy_has(self, node.id)
 			return state.conditions.has(node.id)
 		"wears":
 			return ItemSystem.wears(self, node.item)
@@ -1520,9 +1522,14 @@ func apply(e: Dictionary) -> void:
 			if giver == "player":
 				PregnancySystem.after_sex(self, taker, e.act)  # a creature may carry the player's young
 		"condition":
-			start_condition(e.condition, e.turns, quiet)
+			if e.get("rounds", false):
+				FightConditionSystem.start(self, e.condition, e.turns, e.get("enemy", false), quiet)
+			else:
+				start_condition(e.condition, e.turns, quiet)
 		"end_condition":
-			if state.conditions.has(e.condition):
+			if e.get("enemy", false):
+				FightConditionSystem.end(self, e.condition, true, quiet)
+			elif state.conditions.has(e.condition):
 				end_condition(e.condition, quiet)
 		"infects_as":
 			# Only during a fight's scenes: the loss infection (and a meal's, `~ infect
@@ -2049,6 +2056,8 @@ func pass_turn() -> void:
 	PregnancySystem.tick(self)
 	CompanionSystem.tick(self)
 	for c in state.conditions.keys():
+		if state.conditions[c].get("rounds", false):
+			continue  # counts fight rounds (FightConditionSystem)
 		state.conditions[c].remaining -= 1
 		if state.conditions[c].remaining > 0:
 			var each := content.program("%s#each turn" % c, "condition")
@@ -2632,31 +2641,41 @@ func map_groups() -> Array:
 ## changed is remembered in the condition's entry (saved with the game).
 func start_condition(id: String, turns: int, quiet: bool = false, refresh: bool = false) -> void:
 	var name := content.typed_value("condition", id, "name", id)
+	if state.conditions.get(id, {}).get("rounds", false):
+		warn("Condition %s is running in fight rounds; it cannot also run in turns." % id)
+		return
 	if state.conditions.has(id):
 		state.conditions[id].remaining = turns if refresh else int(state.conditions[id].remaining) + turns
 		notice("%s lasts longer (%d turns left)" % [name, state.conditions[id].remaining], quiet)
 		return
-	var entry := {"remaining": turns, "undo": []}
-	for e in condition_effects(id):
-		match e.op:
-			"feat":
-				entry.undo.append({"feat": e.feat, "had": e.feat in state.feats})
-			"set":
-				entry.undo.append({"path": e.path, "had": state.values.has(e.path), "value": state.values.get(e.path)})
-			"change":
-				var before := int(value(e.path))
-				apply(e)
-				entry.undo.append({"path": e.path, "delta": int(value(e.path)) - before})
-				continue
-		apply(e)
-	state.conditions[id] = entry
+	state.conditions[id] = {"remaining": turns, "undo": apply_condition_effects(id)}
 	notice("%s (%d turns)" % [name, turns], quiet)
 
 
-func end_condition(id: String, quiet: bool = false) -> void:
-	var entry: Dictionary = state.conditions.get(id, {})
-	state.conditions.erase(id)
-	var undo: Array = entry.get("undo", [])
+## Applies a condition's "while active" effects and returns what undoes them.
+func apply_condition_effects(id: String) -> Array:
+	var undo: Array = []
+	for e in condition_effects(id):
+		match e.op:
+			"feat":
+				undo.append({"feat": e.feat, "had": e.feat in state.feats})
+			"set":
+				if str(e.path).begins_with("enemy.") or str(e.path).begins_with("fight."):
+					undo.append({"path": e.path, "fight": true, "value": value(e.path)})
+				else:
+					undo.append({"path": e.path, "had": state.values.has(e.path), "value": state.values.get(e.path)})
+			"change":
+				var before := int(value(e.path))
+				apply(e)
+				undo.append({"path": e.path, "delta": int(value(e.path)) - before})
+				continue
+		apply(e)
+	return undo
+
+
+## Undoes a condition's "while active" effects (from apply_condition_effects), last first.
+func undo_condition_effects(undo: Array) -> void:
+	undo = undo.duplicate()
 	undo.reverse()
 	for u in undo:
 		if u.has("feat"):
@@ -2666,10 +2685,22 @@ func end_condition(id: String, quiet: bool = false) -> void:
 				lose_feat(u.feat)
 		elif u.has("delta"):
 			change_value(u.path, -int(u.delta))
+		elif u.get("fight", false):
+			if not state.combat.is_empty():
+				set_value(u.path, u.value)
 		elif u.had:
 			state.values[u.path] = u.value
 		else:
 			state.values.erase(u.path)
+
+
+func end_condition(id: String, quiet: bool = false) -> void:
+	if state.conditions.get(id, {}).get("rounds", false):
+		FightConditionSystem.end(self, id, false, quiet)
+		return
+	var entry: Dictionary = state.conditions.get(id, {})
+	state.conditions.erase(id)
+	undo_condition_effects(entry.get("undo", []))
 	var prog := content.program("%s#ends" % id, "condition")
 	if prog != null and not quiet:
 		runner.play_now(prog.id)

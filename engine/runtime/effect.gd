@@ -97,9 +97,11 @@ static var _rules: Array = [
 	["send_children", RegEx.create_from_string("^send children from (\\w+) to (\\w+)$")],
 	# "~ moment masturbating": the hooks `on: masturbating` play here (a moment of the game's own).
 	["moment", RegEx.create_from_string("^moment ([a-z0-9_]+(?: [a-z0-9_]+)*)$")],
-	["condition", RegEx.create_from_string("^condition (\\w+) for (\\d+) (hours?|turns?)$")],
+	# "~ condition rested for 8 hours", "~ condition rage for 3 rounds" (fight rounds: ends with
+	# the fight at the latest), "~ enemy condition burning for 3 rounds" (on the creature fought).
+	["condition", RegEx.create_from_string("^(enemy )?condition (\\w+) for (\\d+) (hours?|turns?|rounds?)$")],
 	# "~ end condition well_rested": the condition ends now (its `while active` undone, its `ends:` said unless quietly).
-	["end_condition", RegEx.create_from_string("^end condition (\\w+)$")],
+	["end_condition", RegEx.create_from_string("^end (enemy )?condition (\\w+)$")],
 	["spend", RegEx.create_from_string("^spend (\\d+) turns?$")],
 	["schedule", RegEx.create_from_string("^schedule ([a-z0-9_.]+) after (\\d+) actions?$")],
 	# The loot of a random creature (the original's random row of the Table of Random Critters):
@@ -425,11 +427,17 @@ static func _match(s: String) -> Dictionary:
 			"moment":
 				return {"op": "moment", "moment": m.get_string(1)}
 			"end_condition":
-				return {"op": "end_condition", "condition": m.get_string(1)}
+				return {"op": "end_condition", "condition": m.get_string(2), "enemy": m.get_string(1) != ""}
 			"condition":
-				var n := int(m.get_string(2))
-				var turns := n if m.get_string(3).begins_with("turn") else int(ceil(n / 3.0))
-				return {"op": "condition", "condition": m.get_string(1), "turns": turns}
+				var n := int(m.get_string(3))
+				var unit := m.get_string(4)
+				var enemy := m.get_string(1) != ""
+				if enemy and not unit.begins_with("round"):
+					return {"error": "A condition on the enemy lasts fight rounds: 'enemy condition %s for %d rounds'." % [m.get_string(2), n]}
+				if n < 1:
+					return {"error": "A condition needs to last at least 1 %s." % unit.trim_suffix("s")}
+				var turns := n if unit.begins_with("turn") or unit.begins_with("round") else int(ceil(n / 3.0))
+				return {"op": "condition", "condition": m.get_string(2), "turns": turns, "rounds": unit.begins_with("round"), "enemy": enemy}
 			"spend":
 				return {"op": "spend", "turns": int(m.get_string(1))}
 			"schedule":

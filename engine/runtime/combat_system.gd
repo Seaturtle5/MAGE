@@ -129,6 +129,8 @@ static func show(game) -> void:
 			items.append({"id": id, "name": game.content.typed_value("item", id, "name", id), "count": int(game.state.inventory[id])})
 	items.sort_custom(func(a, b): return a.name < b.name)
 	game.emit({"type": "combat", "creature": c.creature, "items": items,
+		# Conditions that last fight rounds, on each side: [{id, name, rounds}].
+		"conditions": FightConditionSystem.shown(game, false), "enemy_conditions": FightConditionSystem.shown(game, true),
 		"name": game.creature_field(c.creature, "name", c.creature),
 		"hp": int(c.hp), "maxhp": int(c.maxhp), "lust": maxi(0, int(c.libido) - int(c.penalty)),
 		"round": int(c.round), "grappled": c.grappled,
@@ -194,6 +196,13 @@ static func act(game, action: String) -> bool:
 		if action != "struggle":
 			return false
 		_grapple(game)
+		# The squeeze was the creature's turn: its conditions count it too.
+		if c.result == "":
+			FightConditionSystem.turn_ends(game, false)
+		if c.result == "" and not _check_end(game):
+			FightConditionSystem.turn_starts(game, true)
+		if c.result == "":
+			FightConditionSystem.turn_ends(game, true)
 	else:
 		var id: String = c.creature
 		match action:
@@ -218,6 +227,8 @@ static func act(game, action: String) -> bool:
 				return false
 		if action in ["attack", "seduce"] and c.result == "":
 			CompanionSystem.act_in_fight(game, id)
+		if c.result == "":
+			FightConditionSystem.turn_ends(game, false)  # the player's conditions count this turn
 		FightActionSystem.check_below(game)  # hooks `on: enemy below N%`
 		if c.result == "":
 			player_round_end(game)
@@ -358,6 +369,9 @@ static func after_item(game) -> void:
 	if int(game.value("player.hp")) <= 0:
 		c.result = "lost"
 		return
+	FightConditionSystem.turn_ends(game, false)  # the player's conditions count this turn
+	if c.result != "":
+		return
 	FightActionSystem.check_below(game)
 	if c.result == "":
 		player_round_end(game)
@@ -376,8 +390,12 @@ static func _retaliate(game) -> void:
 	var c: Dictionary = game.state.combat
 	var id: String = c.creature
 	c.get("vars", {}).erase("blow_cancelled")  # `~ cancel blow` counts for this turn's blow only
+	# Its conditions (burning, a stun): `each round` plays; `skips turn: yes` costs it the attack.
+	var loses_turn := FightConditionSystem.turn_starts(game, true)
+	if c.result != "" or _check_end(game):
+		return
 	_script(game, id, "each round")
-	if c.result == "" and not _check_end(game):
+	if c.result == "" and not _check_end(game) and not loses_turn:
 		var option := _pick_attack(game, id)
 		if option >= 0:
 			_play(game, game.content.program("%s.attacks@%d" % [id, option]))
@@ -387,6 +405,8 @@ static func _retaliate(game) -> void:
 			_standard_turn(game, id)
 		if c.result == "":
 			_script(game, id, "after attack")
+	if c.result == "":
+		FightConditionSystem.turn_ends(game, true)
 	_check_end(game)
 
 

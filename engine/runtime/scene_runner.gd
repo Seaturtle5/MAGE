@@ -1289,6 +1289,7 @@ func hold_fight_page(then: String = "") -> bool:
 
 func _finish_fight() -> void:
 	var result: String = game.state.combat.result
+	FightConditionSystem.clear(game, true)  # conditions that last fight rounds end with it, quietly
 	game.settle_fight_values()  # values allowed higher in fights return within their bounds
 	var f: Dictionary = frames[-1]
 	var ins: Dictionary = f.fight
