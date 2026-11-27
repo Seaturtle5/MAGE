@@ -36,6 +36,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - Fight actions can be limited: `[once a fight]`, `[3 times a fight]` and `[every 3 rounds]`; a used or waiting action is shown greyed out with its uses left or rounds to wait.
 - Conditions can last fight rounds, on the player (`~ condition rage for 2 rounds`) or on the enemy (`~ enemy condition burning for 3 rounds`, `enemy has condition burning`): `each round:` plays at the start of each of the holder's turns, `skips turn: yes` costs it the turn (a stun), and they end with the fight. The fight screen shows them.
 - A condition's `while active:` may change the enemy's numbers (`enemy.damage - 2`) and the player's fight bonuses (`fight.hit_bonus + 3`) while it lasts.
+- An item's `in combat when:` condition: the item is offered and usable in a fight only while it holds (an item that stops working until it is repaired).
 
 **Fixed**
 - `~ feat + X` plays the feat's `gained:`, as a feat chosen at a level-up does; `quietly` only adds the feat.

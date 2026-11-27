@@ -1376,7 +1376,7 @@ func _trophy_step(f: Dictionary) -> bool:
 ## (it can check `player is fighting`), then the enemy takes its turn.
 func _combat_item(id: String) -> bool:
 	var db: ContentDB = game.content
-	if int(game.state.inventory.get(id, 0)) <= 0 or db.typed_value("item", id, "in combat", "no") != "yes" \
+	if int(game.state.inventory.get(id, 0)) <= 0 or not ItemSystem.usable_in_combat(game, id) \
 			or StorySystem.use_script(game, id) == "":
 		return false
 	game.use_cancelled = false

@@ -339,6 +339,10 @@ func _check_items() -> void:
 		for flag in ["consumed", "keep", "in combat", "plural", "worn by use"]:
 			if d.fields.has(flag) and d.fields[flag].value not in ["yes", "no"]:
 				_err(d.fields[flag].line, "%s must be yes or no." % flag.capitalize())
+		if d.fields.has("in combat when"):
+			if d.fields.has("in combat") and d.fields["in combat"].value != "yes":
+				_err(d.fields["in combat when"].line, "In combat when is for items usable in a fight (in combat: yes).")
+			_check_condition_text(d.fields["in combat when"].value, d.fields["in combat when"].line, id)
 		if d.fields.has("worn by use") and not d.fields.has("equipment"):
 			_err(d.fields["worn by use"].line, "Worn by use is for wearable items (with equipment:).")
 		for nested in [["equipment", ItemSystem.EQUIPMENT_KEYS], ["weapon", ItemSystem.WEAPON_KEYS]]:

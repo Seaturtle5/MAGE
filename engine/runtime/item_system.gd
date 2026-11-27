@@ -85,6 +85,16 @@ static func item_name(game, id: String) -> String:
 
 # --- Stats for the interface --------------------------------------------------
 
+## Whether a carried item can be used in a fight now: `in combat: yes` (or an
+## `in combat when:` condition alone), and that condition holding (the original's
+## fast property, changed in play).
+static func usable_in_combat(game, id: String) -> bool:
+	var when: String = game.content.typed_value("item", id, "in combat when", "")
+	if game.content.typed_value("item", id, "in combat", "yes" if when != "" else "no") != "yes":
+		return false
+	return when == "" or Condition.evaluate(Condition.compile(when), game)
+
+
 ## The numbers and yes/no fields of an item, for the inventory: a row
 ## {label, value, compare, better} for each field the item has. Where gear of
 ## the same slot (or the wielded weapon) is in use and this item is not it,
@@ -161,7 +171,7 @@ static func stats(game, id: String) -> Array:
 			rows.append(row)
 	var pounds := int(game.content.typed_value("item", id, "weight", "0"))
 	rows.append(_stat("Weight", ("%d lb%s" % [pounds, "" if pounds == 1 else "s"]) if pounds > 0 else "weightless"))
-	if game.content.typed_value("item", id, "in combat", "no") == "yes":
+	if game.content.typed_value("item", id, "in combat", "no") == "yes" or game.content.typed_value("item", id, "in combat when", "") != "":
 		rows.append(_stat("In combat", "can be used in a fight"))
 	if d.fields.has("use") or d.fields.has("use action"):
 		if game.content.typed_value("item", id, "consumed", "yes") == "no":

@@ -125,7 +125,7 @@ static func show(game) -> void:
 	var c: Dictionary = game.state.combat
 	var items: Array = []
 	for id in game.state.inventory:
-		if game.content.typed_value("item", id, "in combat", "no") == "yes":
+		if ItemSystem.usable_in_combat(game, id):
 			items.append({"id": id, "name": game.content.typed_value("item", id, "name", id), "count": int(game.state.inventory[id])})
 	items.sort_custom(func(a, b): return a.name < b.name)
 	game.emit({"type": "combat", "creature": c.creature, "items": items,
