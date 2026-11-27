@@ -165,13 +165,15 @@ static func gather_extras(game) -> void:
 
 
 ## `~ hunt may meet <creature> N times`: the creature joins the draw (not a banned one).
-static func add_extra(game, creature: String, times: int) -> void:
-	if not game.content.has(creature, "creature") or not game.state.values.has(EXTRAS):
+## `key` names the draw going on: a hunt (EXTRAS) or a random meeting
+## (CombatSystem.MEETING_EXTRAS, `~ meeting may meet`).
+static func add_extra(game, creature: String, times: int, key: String = EXTRAS) -> void:
+	if not game.content.has(creature, "creature") or not game.state.values.has(key):
 		return
-	if game.filter_block(CreatureChangeSystem.creature_tags(game, creature), true) != "":
+	if game.filter_block(CreatureChangeSystem.creature_tags(game, creature), key == EXTRAS) != "":
 		return
 	for _i in maxi(0, times):
-		(game.state.values[EXTRAS] as Array).append(creature)
+		(game.state.values[key] as Array).append(creature)
 
 
 static func extras(game) -> Array:

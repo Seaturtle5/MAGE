@@ -1594,6 +1594,8 @@ func apply(e: Dictionary) -> void:
 			runner.skip_aftermath()
 		"hunt_extra":
 			HuntSystem.add_extra(self, e.creature, Effect.resolve_amount(e.times, self))
+		"meeting_extra":
+			HuntSystem.add_extra(self, e.creature, Effect.resolve_amount(e.times, self), CombatSystem.MEETING_EXTRAS)
 		"impregnate":
 			var father: String = e.father
 			if "." in father:
@@ -2073,7 +2075,7 @@ func pass_turn() -> void:
 ## The moments hooks can run at (`on:` of a hook).
 const HOOK_MOMENTS := ["each turn", "day starts", "night starts", "captivity starts", "captivity round", "after sex", "player hits",
 	"after resting", "resting", "instead of resting", "game starts", "while travelling", "infection", "player's turn", "after import",
-	"arriving", "hunting", "instead of birth", "instead of child", "after birth", "instead of defeated",
+	"arriving", "hunting", "random meeting", "instead of birth", "instead of child", "after birth", "instead of defeated",
 	"using an item", "after using an item"]
 ## Moments about one character: "instead of talking to adam", "instead of sex with adam".
 const HOOK_CHARACTER_MOMENTS := ["instead of talking to ", "instead of sex with "]

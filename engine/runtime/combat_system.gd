@@ -840,14 +840,34 @@ static func kindred(game, id: String) -> int:
 ## A creature of a pool for a random meeting. With the combat rules'
 ## `kindred when` holding, a creature of the player's own strain counts once
 ## more for each kindred part; otherwise every creature of the pool is as likely.
+## Hooks `on: random meeting` run first and may add creatures from anywhere
+## (`~ meeting may meet <creature> [N times]`: something that follows the player).
 static func draw(game, pool: Array) -> String:
-	if not holds(game, "kindred when"):
+	var joined := meeting_extras(game)
+	var kin := holds(game, "kindred when")
+	if joined.is_empty() and not kin:
 		return str(pool[game.rng.range_int(0, pool.size() - 1)])
 	var weighted: Array = []
 	for id: String in pool:
-		for _i in 1 + kindred(game, id):
+		for _i in 1 + (kindred(game, id) if kin else 0):
 			weighted.append(id)
+	weighted.append_array(joined)
 	return str(weighted[game.rng.range_int(0, weighted.size() - 1)])
+
+
+## Where the creatures hooks `on: random meeting` add are kept during the draw.
+const MEETING_EXTRAS := "meeting.extras"
+
+
+## Runs the hooks `on: random meeting` and returns the creatures they added.
+static func meeting_extras(game) -> Array:
+	if not game.has_hook("random meeting"):
+		return []
+	game.state.values[MEETING_EXTRAS] = []
+	game.run_hooks("random meeting")
+	var kept: Variant = game.state.values.get(MEETING_EXTRAS, [])
+	game.state.values.erase(MEETING_EXTRAS)
+	return (kept as Array).duplicate() if kept is Array else []
 
 
 ## The highest creature level met at random, or -1 for no limit (`level limit`,
