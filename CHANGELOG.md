@@ -4,6 +4,8 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+## 1.0.3 (2026-11-28)
+
 **New**
 - `fight X quietly:` leaves out the creature's own texts (encounter, vore offer, trophies and loot, `defeated` and `victory`), as fights inside the original's events did; the scene's own blocks tell what happens.
 - `~ pick random infectious creature ...` leaves out creatures with `infectious: no`.
