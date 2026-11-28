@@ -215,9 +215,12 @@ static func _change_part(game, form: String, part: String, message: bool = true)
 	var change: String = data.get("change", "")
 	# The message describes the body before it changes, as in the original.
 	if message and change != "":
-		var word: String = {"head": "face", "torso": "[one of][body type] [or][body descriptor] [or][body descriptor] [or][at random]body",
-			"tail": "ass", "cock": "groin"}.get(part, part)
-		_say(game, "Your %s [one of]tingles[or]goes flush[or]vibrates with odd pleasure[or]goes cold[or]feels oily[at random] as %s." % [word, change])
+		# The infection rules' `part change` line, with the part's word (`part words`, else
+		# its name) for [part.word] and the form's change for [part.change], put in before
+		# the line is read so that their markup works.
+		var word := RulesText.line(game, "infection_rules", "part words", part, part)
+		var said := RulesText.raw(game, "infection_rules", "part change", "Your [part.word] changes as [part.change].")
+		_say(game, said.replace("[part.word]", word).replace("[part.change]", change))
 	if part == "torso":
 		_size_before = ItemSystem.scale(game)
 	game.set_value("player.body." + part, form)
@@ -253,8 +256,7 @@ static func _attributes(game, form: String) -> void:
 	if "taur" in tags or "no_legs" in tags:
 		for id: String in game.state.equipped.duplicate():
 			if ItemSystem.gear(game, id, "taur compatible", "no") != "yes":
-				var they := ItemSystem.plural(game, id)
-				_say(game, "Sadly, the %s %s incompatible with your new body type, so you can do nothing but take %s off." % [ItemSystem.item_name(game, id), "are" if they else "is", "them" if they else "it"])
+				ItemSystem._tell(game, id, "body change", "You take off the [item.name], which your new body cannot wear.")
 				game.state.equipped.erase(id)
 	if target != before:
 		ItemSystem.resize(game, target)

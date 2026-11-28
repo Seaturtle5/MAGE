@@ -40,6 +40,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - Hook moment `random meeting`: before a random meeting draws its creature, `~ meeting may meet X [N times]` adds creatures from anywhere to the draw (something that follows the player wherever they go).
 - `player is ambushed` holds while a creature strikes first in a random meeting, before the player's first turn, so its attack can hold back on that blow (a cop's last warning).
 - Hooks `on: fight won` and `on: fight lost` play after a fight ends that way, after the combat rules' `won:` or `lost:` and before companions gain experience (a companion counting the fights it won beside the player); in a quiet fight `player is in an event` holds in them.
+- Rules texts for the game's own words, with plain engine lines without them: the new `item_rules` (wearing, wielding, dropping, trashing, purifying, trading, what examining yourself says of your gear) and `sex_rules` (virginity lines), the combat rules' `hump`, `pounce` and `breath ...` lines and `xp won` / `xp lost`, the companion rules' `party full` and `seduction breather`, the hunting rules' `too injured` and the infection rules' `part change` with `part words`.
 
 **Fixed**
 - `~ feat + X` plays the feat's `gained:`, as a feat chosen at a level-up does; `quietly` only adds the feat.

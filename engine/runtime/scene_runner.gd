@@ -365,7 +365,7 @@ func run() -> void:
 			if f.kind == "discover" and not f.get("quiet", false):
 				var found_text: String = str(f.get("text", ""))
 				if found_text == "":
-					found_text = "Following movement, you end up at %s." % game.content.typed_value("location", f.place, "name", f.place)
+					found_text = "You come across %s." % game.content.typed_value("location", f.place, "name", f.place)
 				game.notice(found_text, false)
 			game.go_to(f.place)
 			continue
@@ -1799,7 +1799,7 @@ func _act(action: String, arg: String) -> bool:
 				if HuntSystem._field(game, "safe travel") != "":
 					HuntSystem.say(game, "safe travel", place_name)
 				else:
-					game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s, keeping to the shadows." % place_name, "bold": false, "italic": false, "class": ""}]})
+					game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s." % place_name, "bold": false, "italic": false, "class": ""}]})
 				run()
 			return true
 		"rest":
@@ -1838,7 +1838,7 @@ func _act(action: String, arg: String) -> bool:
 			var exposed := not guarded and not pool.is_empty() and RestSystem.can_be_interrupted(game)
 			if exposed and RestSystem.interrupted(game):
 				if not RestSystem.play(game, "interrupted"):
-					game.notice("Your rest is interrupted by the arrival of a creature.", false)
+					game.notice("A creature interrupts your rest.", false)
 				start_encounter(CombatSystem.draw(game, pool))
 				return true
 			if exposed:
@@ -1940,7 +1940,7 @@ func _explore(loc: String, zone: String = "") -> bool:
 		if nothing != null:
 			frames.append({"kind": "script", "pid": nothing.id, "pc": 0})
 		else:
-			game.emit({"type": "paragraph", "spans": [{"text": "You wander around for a while but find nothing of interest.", "bold": false, "italic": false, "class": ""}]})
+			game.emit({"type": "paragraph", "spans": [{"text": "You explore for a while but find nothing.", "bold": false, "italic": false, "class": ""}]})
 	run()
 	return true
 
@@ -2035,7 +2035,7 @@ func _walk(arg: String) -> bool:
 		return false
 	if ItemSystem.overburdened(game):
 		# Inventory.i7x:308-309; fast travel is not blocked.
-		game.notice("You are too overburdened to move. Drop some of that junk!", false)
+		game.notice(RulesText.plain(game, ItemSystem.words(game, "overburdened", "You are carrying too much to move.")), false)
 		return false
 	for parts: Array in ways:
 		if parts[0] == arg:
@@ -2044,7 +2044,7 @@ func _walk(arg: String) -> bool:
 			if danger != "" and not _door_locked(door):
 				# A dangerous door: going through explores its zone (Basic Locations.i7x:22-28).
 				if int(game.value("player.hp")) < 1:
-					game.notice("You are too injured to go far. You rest instead.", false)
+					game.notice(RulesText.plain(game, RulesText.raw(game, "hunt_rules", "too injured", "You are too hurt to go on, so you rest.")), false)
 					return _act("rest", "")
 				# The door's `going text:` is read on the page of what lies beyond (WorldSystem).
 				var first: int = game.output.size()
@@ -2215,7 +2215,7 @@ func _scavenge(loc: String) -> bool:
 	if ScavengeRules.rules(game) == null:
 		return false
 	if "fast travel" not in db.list_field(loc, "flags"):
-		game.notice(ScavengeRules.text(game, "only at", "You can only scavenge from quick travel points."), false)
+		game.notice(ScavengeRules.text(game, "only at", "You cannot scavenge here."), false)
 		return false
 	var zone: String = game.zone_here(loc)
 	if zone == "":

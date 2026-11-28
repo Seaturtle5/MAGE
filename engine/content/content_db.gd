@@ -24,7 +24,7 @@ const SCHEMA := {
 		"search certain when": "text", "place found": "text", "event found": "text", "place not found": "text", "event not found": "text", "search fight": "text",
 		"nothing found": "text", "wrong time": "text", "wrong area": "text", "creature banned": "text", "place hidden": "text",
 		"place unreachable": "text", "search failed": "text", "event elsewhere": "text", "event too hard": "text",
-		"event resolved": "text", "event not ready": "text", "event inactive": "text", "explored nothing": "script", "source": "meta"},
+		"event resolved": "text", "event not ready": "text", "event inactive": "text", "explored nothing": "script", "too injured": "text", "source": "meta"},
 	"survival_rules": {"natural healing when": "text", "sanity floor when": "text", "hunger warnings": "fields", "thirst warnings": "fields", "starving hint at": "text",
 		"starving hint": "text", "hunger death": "text", "thirst death": "text", "morale normalized": "text",
 		"humanity loss": "text", "journal hint below": "text", "journal hint": "text", "humanity descriptions": "fields",
@@ -60,7 +60,8 @@ const SCHEMA := {
 		"nipples stay when": "text", "nipples keep when": "text", "breasts grow when": "text",
 		"male breasts when": "text", "male flat when": "text", "flat chest when": "text",
 		"food infection blocked when": "text", "infects regardless when": "text",
-		"asks when": "text", "ask": "text", "allow label": "text", "refuse label": "text", "refused": "text", "source": "meta"},
+		"asks when": "text", "ask": "text", "allow label": "text", "refuse label": "text", "refused": "text",
+		"part change": "text", "part words": "fields", "source": "meta"},
 	"combat_rules": {"kindred when": "text", "kindred parts": "list", "harder rolls when": "text", "level limit": "text", "level limit off when": "text", "unarmed attack": "text", "unarmed damage": "text", "player hits": "text", "flee": "text", "hump lust": "text",
 		"flee fails": "text", "won": "script", "lost": "script", "before aftermath": "script", "each round": "script", "before flee": "script",
 		"fight starts": "script", "player damage": "script", "avoid": "script", "enemy damage": "script",
@@ -69,7 +70,9 @@ const SCHEMA := {
 		"trophy prompt": "text", "no trophy": "text", "no trophy label": "text", "source": "meta",
 		"fight actions": "menu", "surprise": "text", "surprise spotted": "text", "first shot": "text",
 		"player seduces": "text", "seduce fails": "text", "seduce immune": "text", "seduce gives up": "text",
-		"throw": "text", "passing floor": "text", "weapon examined": "text"},
+		"throw": "text", "passing floor": "text", "weapon examined": "text",
+		"hump": "text", "pounce": "text", "breath warning": "text", "breath direct": "text", "breath partial": "text",
+		"breath miss": "text", "xp won": "text", "xp lost": "text"},
 	"scavenge_rules": {"generic": "text", "generic chance": "text", "target": "text", "start": "text", "found": "text",
 		"failure": "text", "only at": "text", "source": "meta"},
 	"creature": {"name": "text", "vore": "script", "vore when": "text", "hard vore": "script", "hard vore when": "text", "unbirth": "script", "unbirth when": "text", "species": "text", "image": "text", "found in": "list", "active": "text",
@@ -151,7 +154,7 @@ const SCHEMA := {
 		"companion xp modifiers": "fields", "player xp cost": "text", "player xp cost modifiers": "fields",
 		"player xp cost when": "text", "level up at": "text", "level up at modifiers": "fields", "levels while": "text",
 		"damage every": "text", "dexterity every": "text", "hit bonus": "text", "hit bonus modifiers": "fields",
-		"dismissed": "text", "leveled": "script", "party too big": "script", "source": "meta"},
+		"dismissed": "text", "party full": "text", "seduction breather": "text", "leveled": "script", "party too big": "script", "source": "meta"},
 	"heat_rules": {"default": "text", "female when": "text", "mpreg when": "text", "off when": "text",
 		"intense when": "text", "intense lengthens": "text", "intense quickens": "text",
 		"vulnerable": "script", "not vulnerable": "script", "switches": "script", "ends": "script", "source": "meta"},
@@ -173,6 +176,18 @@ const SCHEMA := {
 	"shop": {"name": "text", "at": "list", "run by": "text", "open when": "text", "closed": "script", "intro": "script",
 		"currency": "text", "currency names": "list", "stock": "fields", "buys": "fields", "trades": "text", "bought": "script", "sold": "script",
 		"traded": "script", "trade bonus when": "text", "trade bonus chance": "text", "source": "meta"},
+	## The game's words for items (ItemSystem): wearing, wielding, dropping, trashing, purifying, trading.
+	"item_rules": {"in the way": "text", "wrong body": "text", "too small": "text", "too big": "text", "worn": "text",
+		"worn fit": "fields", "taken off": "text", "grown out of": "text", "grown tight": "text", "shrunk out of": "text",
+		"shrunk loose": "text", "body change": "text", "wielded": "fields", "unwielded": "text", "weapon size": "fields",
+		"bare chest": "text", "bare crotch": "text", "barefoot": "text", "weapon carried": "text", "weapon unwieldy": "text",
+		"picked up": "text", "dropped": "text", "dropped all": "text", "drop in use": "text", "drop all in use": "text",
+		"nothing to drop": "text", "dropped everything": "text", "trashed": "text", "trashed all": "text",
+		"trashed all but one": "text", "trash in use": "text", "trash all in use": "text", "kept": "text",
+		"no microwave": "text", "not purifiable": "text", "purified": "text", "overburdened": "text", "traded": "text",
+		"trade bonus": "text", "source": "meta"},
+	## The game's words for the sex records (SexSystem): a virginity lost or taken.
+	"sex_rules": {"virginity lost": "text", "virginity taken": "text", "virginity lost by others": "text", "source": "meta"},
 	## A place to stash items (StorageSystem).
 	"storage": {"name": "text", "at": "list", "open when": "text", "description": "script", "stash": "text", "stash all": "text",
 		"retrieve": "text", "retrieve all": "text", "stash everything": "text", "retrieve everything": "text",
@@ -194,7 +209,7 @@ const LOOKUP_PRIORITY := ["creation_rules", "game_mode", "location", "character"
 	"region", "zone", "door", "values", "pack", "shop", "feat", "ending", "epilogue", "filter", "level", "form",
 	"condition", "meter", "image", "hook", "scenario", "rest_rules", "survival_rules", "scavenge_rules", "tag",
 	"heat", "heat_rules", "captivity", "pregnancy_rules", "status_bar", "companion_rules", "level_rules", "combat_rules", "infection_rules", "vore_rules",
-	"interest", "hunt_rules", "smell_rules", "notes_rules", "help", "save_import"]
+	"interest", "hunt_rules", "smell_rules", "notes_rules", "help", "save_import", "item_rules", "sex_rules"]
 
 var _form_tags: Dictionary = {}  # form id -> tags (form_tags)
 var definitions: Dictionary = {}  ## type -> {id -> FscParser.Definition}

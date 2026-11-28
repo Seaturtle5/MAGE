@@ -181,7 +181,7 @@ static func act(game, id: String, o: Dictionary) -> String:
 			game.apply({"op": "take", "item": o.item, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 			game.apply({"op": "give", "item": other, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 			if not told:
-				game.notice("You offer up the %s and get a %s in return." % [_name(game, o.item), _name(game, other)], false)
+				ItemSystem._notify(game, o.item, "traded", "You trade the [item.name] for [item.other].", {"other": _name(game, other)})
 			var bonus := field(game, id, "trade bonus when")
 			var m := RegEx.create_from_string("^(\\d+) in (\\d+)$").search(field(game, id, "trade bonus chance", "1 in 3"))
 			game.state.values["shop.bonus"] = false
@@ -189,7 +189,7 @@ static func act(game, id: String, o: Dictionary) -> String:
 				game.apply({"op": "give", "item": other, "amount": {"value": {"op": "num", "v": 1}}, "quiet": true})
 				game.state.values["shop.bonus"] = true
 				if not told:
-					game.notice("You get a second one free with your negotiating skills!", false)
+					ItemSystem._notify(game, other, "trade bonus", "You get a second [item.name] for free.")
 			game.state.values["shop.item"] = other
 			game.state.values["shop.item_name"] = _name(game, other)
 			return "shop:%s#traded" % id if told else "shop:%s#bought" % id

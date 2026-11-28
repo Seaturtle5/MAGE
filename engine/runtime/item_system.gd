@@ -242,14 +242,75 @@ static func plural(game, id: String) -> bool:
 	return gear(game, id, "plural", "no") == "yes"
 
 
-## "It is" or "They are" for an item, as the original's plural property.
-static func _is(game, id: String) -> String:
-	return "are" if plural(game, id) else "is"
-
-
 static func _say(game, text: String, quiet: bool = false) -> void:
 	if not quiet:
 		game.emit({"type": "paragraph", "spans": game.render(TextTemplate.compile(text))})
+
+
+# --- The game's words ----------------------------------------------------------
+
+## What items say is the game's (`== item_rules`, read by RulesText); each text
+## has a plain engine line for a game without it. While a text is said, item.id,
+## item.name, item.plural (yes for an item named in the plural), item.count (how
+## many are carried) and item.wielded (yes for the wielded weapon) name the item,
+## and `extra` adds others (item.fit, item.other ...).
+static func _about(game, id: String, extra: Dictionary = {}) -> void:
+	var v: Dictionary = game.state.values
+	v["item.id"] = id
+	v["item.name"] = item_name(game, id)
+	v["item.plural"] = plural(game, id)
+	v["item.count"] = count(game, id)
+	v["item.wielded"] = game.state.wielded == id
+	for key: String in extra:
+		v["item." + key] = extra[key]
+
+
+## The values item_rules texts read (for the validator).
+const VALUES := ["item.id", "item.name", "item.plural", "item.count", "item.wielded", "item.fit", "item.other",
+	"item.chest_bare"]
+## The item_rules text fields, and those written as `number: text` lines.
+const TEXTS := ["in the way", "wrong body", "too small", "too big", "worn", "taken off", "grown out of", "grown tight",
+	"shrunk out of", "shrunk loose", "body change", "unwielded", "bare chest", "bare crotch", "barefoot",
+	"weapon carried", "weapon unwieldy", "picked up", "dropped", "dropped all", "drop in use", "drop all in use",
+	"nothing to drop", "dropped everything", "trashed", "trashed all", "trashed all but one", "trash in use",
+	"trash all in use", "kept", "no microwave", "not purifiable", "purified", "overburdened", "traded", "trade bonus"]
+const LINES := ["worn fit", "wielded", "weapon size"]
+
+
+static func words(game, field: String, fallback: String) -> String:
+	return RulesText.raw(game, "item_rules", field, fallback)
+
+
+## Says an item_rules text about an item as a paragraph.
+static func _tell(game, id: String, field: String, fallback: String, quiet: bool = false, extra: Dictionary = {}) -> void:
+	_say_about(game, id, words(game, field, fallback), quiet, extra)
+
+
+## Says a text (an item_rules line already picked) about an item as a paragraph.
+static func _say_about(game, id: String, text: String, quiet: bool = false, extra: Dictionary = {}) -> void:
+	if quiet:
+		return
+	_about(game, id, extra)
+	RulesText.say(game, text)
+	_forget(game)
+
+
+## The item values are only there while a text is said.
+static func _forget(game) -> void:
+	for path: String in VALUES:
+		game.state.values.erase(path)
+
+
+## Says an item_rules text about an item as a notice (a refusal, a trade).
+static func _notify(game, id: String, field: String, fallback: String, extra: Dictionary = {}) -> void:
+	_about(game, id, extra)
+	game.notice(RulesText.plain(game, words(game, field, fallback), fallback), false)
+	_forget(game)
+
+
+## Validation of the item rules.
+static func check(v) -> void:
+	RulesText.check(v, "item_rules", TEXTS, LINES)
 
 
 # --- The player's size and shape ---------------------------------------------
@@ -271,19 +332,17 @@ static func resize(game, to: int, quiet: bool = false) -> void:
 		var size := int(gear(game, id, "size", "3"))
 		if size <= 0:
 			continue
-		var name := item_name(game, id)
-		var they := plural(game, id)
 		var diff := scale(game) - size
 		if diff > 1:
-			_say(game, "**You quickly rip your %s off your body before %s destroyed when you grow larger than %s could support.**" % [name, "they are" if they else "it is", "they" if they else "it"], quiet)
+			_tell(game, id, "grown out of", "You take off the [item.name], which no longer fits.", quiet)
 			game.state.equipped.erase(id)
 		elif diff == 1:
-			_say(game, "**Your %s stretch%s a bit as %s forced to conform to a larger body.**" % [name, "" if they else "es", "they are" if they else "it is"], quiet)
+			_tell(game, id, "grown tight", "", quiet)
 		elif diff < -1:
-			_say(game, "**As you shrink, %s becomes far too big to fit you. You have little choice but to take %s off.**" % [name, "them" if they else "it"], quiet)
+			_tell(game, id, "shrunk out of", "You take off the [item.name], which no longer fits.", quiet)
 			game.state.equipped.erase(id)
 		elif diff == -1:
-			_say(game, "**Your %s hang%s fairly loose on your now smaller frame.**" % [name, "" if they else "s"], quiet)
+			_tell(game, id, "shrunk loose", "", quiet)
 
 
 static func _body_tags(game) -> Array:
@@ -343,35 +402,31 @@ static func lose(game, id: String, n: int) -> int:
 static func wear(game, id: String, quiet: bool = false) -> bool:
 	if count(game, id) <= 0 or not is_wearable(game, id) or id in game.state.equipped:
 		return false
-	var name := item_name(game, id)
 	var slot := gear(game, id, "slot", "none")
 	if slot != "none":
 		for other: String in game.state.equipped:
 			if gear(game, other, "slot", "none") == slot:
-				_say(game, "**Your %s %s in the way!**" % [item_name(game, other), _is(game, other)], quiet)
+				# The text is about the worn item in the way.
+				_tell(game, other, "in the way", "You are already wearing the [item.name] there.", quiet)
 				return false
 	var tags := _body_tags(game)
 	if slot in ["feet", "legs", "waist"] and ("taur" in tags or "no_legs" in tags):
-		_say(game, "**Sadly, the %s %s incompatible with your body type!**" % [name, _is(game, id)], quiet)
+		_tell(game, id, "wrong body", "You cannot wear the [item.name] with your body.", quiet)
 		return false
 	var size := int(gear(game, id, "size", "3"))
-	var they := plural(game, id)
 	if size > 0:
+		# `item.fit`: the player's size minus the item's (1: the item is a size smaller).
 		var diff := scale(game) - size
 		if diff > 1:
-			_say(game, "**You can't even begin to fit into the %s. %s meant for smaller beings than yourself.**" % [name, "They are" if they else "It is"], quiet)
+			_tell(game, id, "too small", "You are too big to wear the [item.name].", quiet)
 			return false
 		if diff < -1:
-			_say(game, "**The %s %s simply too big! %s meant for much larger beings than yourself.**" % [name, _is(game, id), "They are" if they else "It is"], quiet)
+			_tell(game, id, "too big", "You are too small to wear the [item.name].", quiet)
 			return false
-		var fit: String = {
-			1: "They are quite small for your body size, but still barely fit" if they else "It is quite small for your body size, but still barely fits",
-			0: "They fit fairly well" if they else "It fits fairly well",
-			-1: "They are quite big for your body size, but fit more or less with some adjustments" if they else "It is quite big for your body size, but fits more or less with some adjustments",
-		}[diff]
-		_say(game, "**You start wearing the %s. %s.**" % [name, fit], quiet)
+		_say_about(game, id, RulesText.line(game, "item_rules", "worn fit", str(diff), words(game, "worn", "You put on the [item.name].")),
+			quiet, {"fit": diff})
 	else:
-		_say(game, "**You start wearing the %s.**" % name, quiet)
+		_tell(game, id, "worn", "You put on the [item.name].", quiet, {"fit": 0})
 	game.state.equipped.append(id)
 	_play(game, id, "on wear")
 	return true
@@ -382,7 +437,7 @@ static func wear(game, id: String, quiet: bool = false) -> bool:
 static func remove(game, id: String, quiet: bool = false, forced: bool = false) -> bool:
 	if id not in game.state.equipped or (gear(game, id, "cursed", "no") == "yes" and not forced):
 		return false
-	_say(game, "**You take off the %s.**" % item_name(game, id), quiet)
+	_tell(game, id, "taken off", "You take off the [item.name].", quiet)
 	game.state.equipped.erase(id)
 	_play(game, id, "on remove")
 	return true
@@ -476,15 +531,15 @@ static func dress_text(game, slots: Array, bare: String) -> String:
 
 static func worn_description(game) -> String:
 	var lines: PackedStringArray = []
-	var body: String = game.content.typed_value("form", game.part_form("player", "torso"), "name", "human").to_lower()
 	var chest_visible := true
 	var crotch_visible := true
 	var barefoot := true
 	for slot: String in ["head", "eyes", "face", "neck", "body", "back", "chest", "breast", "arms", "hands", "legs", "waist", "crotch", "feet"]:
 		if slot == "arms" and chest_visible:
-			lines.append("Naked from the waist up, your %s %s on full display." % [body, "breasts are" if int(game.value("player.breasts.size") if game.value("player.breasts.size") != null else 0) > 0 else "chest is"])
+			_worn_line(game, "bare chest", lines)
 		elif slot == "feet" and crotch_visible:
-			lines.append("Your %s waist and legs are %sbare-ass naked, exposing your privates for everyone to see." % [body, "also " if chest_visible else ""])
+			game.state.values["item.chest_bare"] = chest_visible
+			_worn_line(game, "bare crotch", lines)
 		for id: String in game.state.equipped:
 			if gear(game, id, "slot", "none") != slot or gear(game, id, "placement", "end") not in ["body", "head", "neck"]:
 				continue
@@ -505,17 +560,16 @@ static func worn_description(game) -> String:
 			_worn_text(game, id, lines)
 			break
 	if barefoot:
-		lines.append("You are barefoot right now.")
+		_worn_line(game, "barefoot", lines)
 	var out := " ".join(lines)
 	var carried: PackedStringArray = []
 	if game.state.wielded != "":
 		var id: String = game.state.wielded
-		var name := item_name(game, id)
-		carried.append("You are carrying %s %s just in case of trouble." % ["an" if name.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a", name])
 		var diff := scale(game) - int(arm(game, id, "size", "3"))
+		_about(game, id, {"fit": diff})
+		_worn_line(game, "weapon carried", carried, "You are holding [a item.name].")
 		if diff != 0:
-			carried.append("Due to its comparatively %s size, it is %s unwieldy for you to use at the moment." % [
-				"small" if diff > 0 else "big", "very" if absi(diff) > 3 else "rather" if absi(diff) == 3 else "somewhat"])
+			_worn_line(game, "weapon unwieldy", carried)
 	for place: String in ["shield", "back", "end"]:
 		for id: String in game.state.equipped:
 			if gear(game, id, "placement", "end") != place:
@@ -525,9 +579,17 @@ static func worn_description(game) -> String:
 				break
 			elif place == "end":
 				_worn_text(game, id, carried)
+	_forget(game)
 	if not carried.is_empty():
 		out += "\n" + " ".join(carried)
 	return out
+
+
+## An item_rules line of the description of what the player wears (none when empty).
+static func _worn_line(game, field: String, into: PackedStringArray, fallback: String = "") -> void:
+	var said := RulesText.plain(game, words(game, field, fallback), fallback)
+	if said != "":
+		into.append(said)
 
 
 static func _worn_text(game, id: String, into: PackedStringArray) -> void:
@@ -570,30 +632,20 @@ static func looks(game) -> Dictionary:
 static func wield(game, id: String, quiet: bool = false) -> bool:
 	if count(game, id) <= 0 or not is_weapon(game, id):
 		return false
-	var name := item_name(game, id)
 	var diff := scale(game) - int(arm(game, id, "size", "3"))
 	var usable := diff > -3 and diff < 3
 	if usable:
 		game.state.wielded = id
-	var text: String = {
-		4: "You try to ready your %s, but there really is no way you could realistically use this in combat!",
-		3: "You try to ready your %s, but there really is no way you could realistically use this in combat!",
-		2: "Carefully taking the far too small %s in one hand, you can't help but ask yourself if this won't hinder more than help in a fight.",
-		1: "You grab the %s with your comparatively large hand, finding it somewhat uncomfortable to wield.",
-		0: "You ready your %s.",
-		-1: "You grab your %s with your comparatively small hand, finding it somewhat uncomfortable to wield.",
-		-2: "Clutching onto your %s with both hands, you have trouble controlling its momentum. This will be intensely difficult to use.",
-		-3: "Trying to use your %s as a weapon is fairly ridiculous, given your size.",
-		-4: "There is simply no way you could use your %s as a weapon, given your small stature.",
-	}.get(clampi(diff, -4, 4), "")
-	_say(game, "**%s**" % (text % name), quiet)
+	# `wielded:` lines by the size difference (-4 to 4; three or more off can't be used).
+	var plain := "You ready your [item.name]." if usable else "You cannot use your [item.name] as a weapon at your size."
+	_say_about(game, id, RulesText.line(game, "item_rules", "wielded", str(clampi(diff, -4, 4)), plain), quiet, {"fit": clampi(diff, -4, 4)})
 	return usable
 
 
 static func unwield(game, quiet: bool = false) -> bool:
 	if game.state.wielded == "":
 		return false
-	_say(game, "**You stop holding your %s.**" % item_name(game, game.state.wielded), quiet)
+	_tell(game, game.state.wielded, "unwielded", "You put away your [item.name].", quiet)
 	game.state.wielded = ""
 	return true
 
@@ -603,17 +655,10 @@ static func size_remark(game, id: String) -> String:
 	if not is_weapon(game, id):
 		return ""
 	var diff := scale(game) - int(arm(game, id, "size", "3"))
-	return {
-		4: "Trying to use this as a weapon is utterly ridiculous, given your size. Don't even try it!",
-		3: "Trying to use this as a weapon is fairly ridiculous, given your size.",
-		2: "Trying to use this as a weapon is incredibly difficult, as it is far to small for you to comfortably hold.",
-		1: "Given that it is made for someone smaller than you, this isn't all that easy to use as a weapon.",
-		0: "This is just the right size for you to wield comfortably.",
-		-1: "A bit big for comfortable use, but with both hands and some effort, you'll manage.",
-		-2: "Trying to use this as a weapon is incredibly difficult, as its sheer size threatens to pull you over.",
-		-3: "Trying to use this as a weapon is fairly ridiculous, given your size.",
-		-4: "Don't even think about using this in combat! Well, you might hide under its bulk, but that's about it.",
-	}.get(diff, "")
+	_about(game, id, {"fit": diff})
+	var said := RulesText.plain(game, RulesText.line(game, "item_rules", "weapon size", str(diff), ""))
+	_forget(game)
+	return said
 
 
 # --- Combat -------------------------------------------------------------------
@@ -720,8 +765,7 @@ static func pick_up(game, id: String) -> bool:
 	if here[id] <= 0:
 		here.erase(id)
 	gain(game, id, 1)
-	var it := "them" if plural(game, id) else "it"
-	_say(game, "You pick up the %s and tuck %s in your backpack." % [item_name(game, id), it])
+	_tell(game, id, "picked up", "You pick up the [item.name].")
 	return true
 
 
@@ -733,20 +777,14 @@ static func pick_up_all(game) -> bool:
 	for id: String in here.keys():
 		for _i in int(here[id]):
 			gain(game, id, 1)
-			_say(game, "You pick up the %s and tuck %s in your backpack." % [item_name(game, id), "them" if plural(game, id) else "it"])
+			_tell(game, id, "picked up", "You pick up the [item.name].")
 	here.clear()
 	return true
 
 
-## Why an item can't be dropped or junked right now, or "".
-static func _in_use(game, id: String, verb: String) -> String:
-	if count(game, id) != 1:
-		return ""
-	if game.state.wielded == id:
-		return "You're wielding that, take it off first."
-	if id in game.state.equipped:
-		return "You're using that right now. Stop using it before you %s it." % verb
-	return ""
+## Whether the only one carried is worn or wielded, so it can't be dropped or junked now.
+static func _in_use(game, id: String) -> bool:
+	return count(game, id) == 1 and (game.state.wielded == id or id in game.state.equipped)
 
 
 ## Drops one, or all but the one in use (Inventory.i7x:425-475).
@@ -756,23 +794,21 @@ static func drop(game, id: String, all: bool = false) -> bool:
 	var in_use: bool = id in game.state.equipped or game.state.wielded == id
 	if all:
 		if in_use:
-			game.notice("You're %s %s. Take it off first." % ["wielding" if game.state.wielded == id else "wearing",
-				"one of those" if count(game, id) > 1 else "that"], false)
+			_notify(game, id, "drop all in use", "You are using the [item.name]; take it off first.")
 			return false
 		var n := count(game, id)
 		lose(game, id, n)
 		_put_down(game, id, n)
-		_say(game, "You set down %d x %s." % [n, item_name(game, id)])
+		_tell(game, id, "dropped all", "You drop [item.count] x [item.name].", false, {"count": n})  # how many are set down
 		return true
-	var refusal := _in_use(game, id, "drop")
-	if refusal != "":
-		game.notice(refusal, false)
+	if _in_use(game, id):
+		_notify(game, id, "drop in use", "You are using the [item.name]; take it off first.")
 		return false
 	# The original's littering says only its ItemLoss line (Inventory.i7x:437-442, Basic Functions.i7x:183-184).
-	var word := "your" if count(game, id) == 1 else "1"
+	var had := count(game, id)
 	lose(game, id, 1)
 	_put_down(game, id, 1)
-	_say(game, "**You lose %s %s!**" % [word, item_name(game, id)])
+	_tell(game, id, "dropped", "You drop the [item.name].", false, {"count": had})  # how many were carried
 	return true
 
 
@@ -787,9 +823,11 @@ static func drop_everything(game) -> bool:
 		_put_down(game, id, n)
 		total += n
 	if total == 0:
-		game.notice("You don't have anything you're ready to drop.", false)
+		game.notice(RulesText.plain(game, words(game, "nothing to drop", "You have nothing to drop.")), false)
 		return false
-	_say(game, "You drop everything but your journal and any equipped items you have. You get rid of %d item%s in all%s." % [total, "" if total == 1 else "s", ". Ahhh! Your back feels much better now" if total > 4 else ""])
+	game.state.values["item.count"] = total  # how many items were dropped
+	RulesText.say(game, words(game, "dropped everything", "You drop everything you are not using or keeping."))
+	_forget(game)
 	return true
 
 
@@ -799,27 +837,26 @@ static func junk(game, id: String, all: bool = false) -> bool:
 	if count(game, id) <= 0:
 		return false
 	if game.content.typed_value("item", id, "keep", "no") == "yes":
-		game.notice("You really don't think that's a good idea.", false)
+		_notify(game, id, "kept", "You cannot throw that away.")
 		return false
-	var name := item_name(game, id)
 	if not all:
-		var refusal := _in_use(game, id, "trash")
-		if refusal != "":
-			game.notice(refusal, false)
+		if _in_use(game, id):
+			_notify(game, id, "trash in use", "You are using the [item.name]; take it off first.")
 			return false
-		var word := "your" if count(game, id) == 1 else "1"
+		var had := count(game, id)
 		lose(game, id, 1)
-		_say(game, "**You lose %s %s!**" % [word, name])
+		_tell(game, id, "trashed", "You throw away the [item.name].", false, {"count": had})  # how many were carried
 		return true
-	if count(game, id) == 1 and (id in game.state.equipped or game.state.wielded == id):
-		game.notice("You're %s. You need to take it off to trash it." % ("wielding that, so you'd best stop using it first" if game.state.wielded == id else "using that right now"), false)
+	if _in_use(game, id):
+		_notify(game, id, "trash all in use", "You are using the [item.name]; take it off first.")
 		return false
+	var had := count(game, id)
 	if id in game.state.equipped or game.state.wielded == id:
-		lose(game, id, count(game, id) - 1)
-		_say(game, "You trash all of them but the %s you're %s. Bye-bye." % [name, "using" if game.state.wielded == id else "wearing"])
+		lose(game, id, had - 1)
+		_tell(game, id, "trashed all but one", "You throw away all of your [item.name] but the one you are using.", false, {"count": had})
 	else:
-		lose(game, id, count(game, id))
-		_say(game, "You trash all of your %s. Bye-bye." % name)
+		lose(game, id, had)
+		_tell(game, id, "trashed all", "You throw away all of your [item.name].", false, {"count": had})
 	return true
 
 
@@ -844,7 +881,7 @@ static func purify(game, id: String) -> bool:
 	if count(game, id) <= 0:
 		return false
 	if not microwave_here(game):
-		game.notice("Now where do you want to microwave that?", false)
+		_notify(game, id, "no microwave", "There is nothing here to purify it with.")
 		return false
 	var refusal: String = game.content.typed_value("item", id, "purify refusal")
 	if refusal != "":
@@ -855,9 +892,9 @@ static func purify(game, id: String) -> bool:
 	if result == "":
 		result = "distilled_cum" if "cum" in tags else "distilled_milk" if "milky" in tags else ""
 	if result == "" or not game.content.has(result, "item"):
-		_say(game, "You don't think that can get any more pure, at least not this way.")
+		_tell(game, id, "not purifiable", "The [item.name] cannot be purified.")
 		return false
-	_say(game, "After microwaving the %s on a low setting, you are left with %s." % [item_name(game, id), item_name(game, result)])
+	_tell(game, id, "purified", "You purify the [item.name] into [item.other].", false, {"other": item_name(game, result)})
 	game.apply({"op": "take", "item": id, "amount": {"value": {"op": "num", "v": 1}}, "quiet": false})
 	game.apply({"op": "give", "item": result, "amount": {"value": {"op": "num", "v": 1}}, "quiet": false})
 	return true

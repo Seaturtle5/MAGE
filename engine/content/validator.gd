@@ -103,6 +103,7 @@ static func run(content: ContentDB, only: Array = []) -> void:
 		["Vore", v._check_vore], ["Scavenging", v._check_scavenge_rules], ["World", v._check_world],
 		["Filters", v._check_filters], ["Conditions", v._check_conditions], ["Smells, notes and help", v._check_smell_notes_help],
 		["Storage", StorageSystem.check.bind(v)], ["Collections", CollectionSystem.check.bind(v)],
+		["Items", ItemSystem.check.bind(v)], ["Sex records", SexSystem.check.bind(v)],
 		["Fights", FightActionSystem.check.bind(v)], ["Earlier progress", ImportSystem.check.bind(v)],
 		["World", WorldSystem.check.bind(v)], ["Report a bug", FeedbackReport.check.bind(v)]]
 	for i in steps.size():
@@ -982,6 +983,9 @@ func _check_companions() -> void:
 		for f in ["player xp cost when", "levels while"]:
 			if d.fields.has(f):
 				_check_condition_text(d.fields[f].value, d.fields[f].line, "companion_rules:" + id)
+		for f in ["party full", "seduction breather"]:
+			if d.fields.has(f):
+				_check_text_field(d.fields[f].value, d.fields[f].line, "companion_rules:" + id)
 
 
 ## Vore rules (VoreSystem): one per game; conditions, numbers with modifiers,
@@ -1055,7 +1059,16 @@ func _check_levels() -> void:
 				continue
 			if name.ends_with(" when"):
 				_check_condition_text(f.value, f.line, "infection_rules:" + id)
-			elif name in ["ask", "allow label", "refuse label", "refused"]:
+			elif name == "part words":
+				for l: FscParser.Line in f.children:
+					var word := l.text.split(":", true, 1)
+					if l.is_blank():
+						continue
+					if word.size() != 2 or word[0].strip_edges() not in BodySystem.PARTS:
+						_err(l.number, "A line of 'part words' is a body part and its word, such as 'head: face'.")
+					else:
+						_check_text_field(word[1].strip_edges(), l.number, "infection_rules:" + id)
+			elif name in ["ask", "allow label", "refuse label", "refused", "part change"]:
 				var t := TextTemplate.compile(f.value)
 				if t.has("error"):
 					_err(f.line, "%s: %s" % [name.capitalize(), t.error])
@@ -1125,7 +1138,7 @@ func _check_levels() -> void:
 				else:
 					for p in Expr.paths(e):
 						_check_path(p, d.fields[f].line)
-		for f in ["explore fight", "explored place", "explored event", "safe travel"]:
+		for f in ["explore fight", "explored place", "explored event", "safe travel", "too injured"]:
 			if d.fields.has(f):
 				_check_text_field(d.fields[f].value, d.fields[f].line, "hunt_rules:" + id)
 		# Hunting by name: yes or no, the search's numbers and the texts.
@@ -1237,8 +1250,17 @@ func _check_levels() -> void:
 			_err(d.fields["unarmed damage"].line, "Unarmed damage must be a whole number of 0 or more.")
 		if d.fields.has("passing floor") and not d.fields["passing floor"].value.is_valid_int():
 			_err(d.fields["passing floor"].line, "Passing floor must be a whole number.")
+		for f in ["xp won", "xp lost"]:
+			if d.fields.has(f):
+				var xe := Expr.parse(d.fields[f].value)
+				if xe.has("error"):
+					_err(d.fields[f].line, "%s: %s." % [f.capitalize(), xe.error])
+				else:
+					for p in Expr.paths(xe):
+						_check_path(p, d.fields[f].line)
 		for f in ["unarmed attack", "player hits", "flee", "flee fails", "surprise", "surprise spotted", "first shot",
-				"player seduces", "seduce fails", "seduce immune", "seduce gives up", "throw"]:
+				"player seduces", "seduce fails", "seduce immune", "seduce gives up", "throw", "hump", "pounce",
+				"breath warning", "breath direct", "breath partial", "breath miss"]:
 			if d.fields.has(f):
 				var t := TextTemplate.compile(d.fields[f].value)
 				if t.has("error"):
@@ -2134,8 +2156,10 @@ func _check_path(path: String, line: int) -> void:
 	if db.values.has(path) or path in ["game.turn", "game.debug", "game.scenario", "game.extended", "extend.turns", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
 			"smell.thing", "smell.kind", "notes.count", "date.year", "date.month", "date.day", "note.year", "note.month", "note.day", "note.number",
 			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total",
-			"use.item", "use.used_up", "examined.damage"]:
+			"use.item", "use.used_up", "examined.damage", "part.word", "part.change"]:
 		return
+	if path in ItemSystem.VALUES or path in SexSystem.VIRGINITY_VALUES:
+		return  # the item or the virginity an item_rules or sex_rules text is about
 	for m in db.all_of("meter"):
 		if db.typed_value("meter", m, "value") == path:
 			return

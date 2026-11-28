@@ -165,7 +165,8 @@ static func summon(game, id: String) -> bool:
 		game.notice("%s is already following you!" % WorldSystem.companion_name(game, id), false)
 		return false
 	if party(game).size() >= limit(game):
-		game.notice("You cannot have any more allies following you right now! If you want to choose %s, you'll have to send someone else away!" % WorldSystem.companion_name(game, id), false)
+		_with(game, id)
+		game.notice(RulesText.plain(game, rule(game, "party full", "[companion.name] cannot join: your party is full.")), false)
 		return false
 	game.cancel_companion = false
 	_with(game, id)
@@ -244,7 +245,7 @@ static func act_in_fight(game, creature: String) -> void:
 				c.libido = int(c.libido) + gain
 				_attack_text(game, id)
 				game.notice("%s raises the enemy's lust by %d!" % [name, gain], false)
-				game.notice("Getting a little bit of a breather, and a nice show at the same time, gives you a chance to collect yourself. You gain 1 HP!", false)
+				game.notice(RulesText.plain(game, rule(game, "seduction breather", "You gain 1 HP.")), false)
 				game.set_value("player.hp", int(game.value("player.hp")) + 1)
 				if int(c.libido) - int(c.penalty) >= 100:
 					c.result = "won by seduction"
@@ -326,7 +327,7 @@ static func level_up(game, id: String, cost: int = -1) -> void:
 	if game.content.program(pid) != null:
 		_play(game, pid)
 	else:
-		game.notice("%s has gained level %d! Congratulations!" % [WorldSystem.companion_name(game, id), level], false)
+		game.notice("%s reaches level %d." % [WorldSystem.companion_name(game, id), level], false)
 
 
 # --- Offspring --------------------------------------------------------------------

@@ -109,7 +109,7 @@ static func _opening(game, id: String) -> void:
 			if rule(game, "surprise spotted", "") != "":
 				game.notice(rule_text(game, "surprise spotted", ""), false)
 		else:
-			game.notice(rule_text(game, "surprise", "The creature gets the drop on you!"), false)
+			game.notice(rule_text(game, "surprise", "[The enemy] strikes first."), false)
 			# `player is ambushed` holds during this blow (the original's first strike,
 			# before the Combat Menu set inafight).
 			game.state.combat["ambush"] = true
@@ -436,7 +436,8 @@ static func _standard_turn(game, id: String) -> void:
 	if hump > 0 and game.part_form("player", "torso") == game.creature_field(id, "form", id) and game.rng.chance(hump, 100):
 		var level := number(game, id, "level", 1)
 		var damage: int = number(game, id, "damage", 3) * (spread(game, id) + 30 + 2 * level) / 100
-		_text(game, id, "hump", "You are grabbed by your opponent, who grinds against your body. The scent momentarily entices your infected body, and your drive to keep resisting wanes. You take %d damage!" % damage)
+		c.vars["damage"] = damage  # for the text's [fight.damage]
+		_text(game, id, "hump", "[The enemy] grinds against you. You take [fight.damage] damage.")
 		# The rules' `hump lust` (an expression) raises the value playing arousal.
 		var lust_expr := Expr.parse(rule(game, "hump lust", "0"))
 		var lust: int = 0 if lust_expr.has("error") else Expr._num(Expr.evaluate(lust_expr, game))
@@ -448,7 +449,7 @@ static func _standard_turn(game, id: String) -> void:
 	var pounce := _special_chance(game, id, "pounce")
 	if pounce > 0 and game.rng.chance(pounce, 100):
 		var damage: int = number(game, id, "damage", 3) * spread(game, id) / 50
-		_text(game, id, "pounce", "Your opponent pounces atop you, knocking you down and clawing at you before you push it away.")
+		_text(game, id, "pounce", "[The enemy] pounces on you.")
 		strike(game, damage, "no shield")
 		return
 	_script(game, id, "attack")
@@ -560,18 +561,18 @@ static func _firebreath(game, id: String) -> void:
 		if player * 2 < enemy:
 			damage = number(game, id, "damage", 3) * spread(game, id) / 57
 			v["damage"] = damage
-			_text(game, id, "breath direct", "Your enemy unleashes a blast of fire at you. The flames wash over you, burning you badly. You take %d damage!" % damage)
+			_text(game, id, "breath direct", "[The enemy] breathes fire at you. You take [fight.damage] damage.")
 		elif player < enemy:
 			damage = number(game, id, "damage", 3) * spread(game, id) / 90
 			v["damage"] = damage
-			_text(game, id, "breath partial", "Your enemy unleashes a blast of fire at you. You try to evade, but are still partially caught in the flames, taking %d damage!" % damage)
+			_text(game, id, "breath partial", "[The enemy] breathes fire at you. You are partly caught and take [fight.damage] damage.")
 		else:
-			_text(game, id, "breath miss", "Your enemy unleashes a blast of fire at you. The flames come close, but you manage to get out of the way barely in time!")
+			_text(game, id, "breath miss", "[The enemy] breathes fire at you, but misses.")
 		if damage > 0:
 			strike(game, damage, "area", false)
 		return
 	if game.rng.chance(int(v.get("breath_count", 0)), 100):
-		_text(game, id, "breath warning", "Your opponent takes a deep breath and its insides rumble distressingly as it continues its assault.")
+		_text(game, id, "breath warning", "[The enemy] takes a deep breath.")
 		v["breath_ready"] = true
 	elif int(v.get("breath_count", 0)) == 0:
 		v["breath_count"] = 20
@@ -689,11 +690,13 @@ static func hooks(game, moment: String) -> void:
 
 
 ## A creature's text for a special, or the original's general line.
+## A creature's own scene for a special attack, else the combat rules' line of the
+## same name (`hump:`, `pounce:`, `breath direct:` ...), else the engine's plain one.
 static func _text(game, id: String, field: String, fallback: String) -> void:
 	if game.content.program("%s#%s" % [id, field], "creature") != null:
 		_script(game, id, field)
 	else:
-		game.notice(fallback, false)
+		game.notice(rule_text(game, field, fallback), false)
 
 
 ## After the creature's turn (Alt Combat.i7x, retaliate): the player loses at
@@ -754,8 +757,10 @@ static func _aroused_out(game) -> bool:
 ## `quiet` (a scene's `fight X quietly:`, the original's fights inside events): no loot.
 static func aftermath(game, id: String, result: String, quiet := false) -> void:
 	var level := number(game, id, "level", 1)
+	if game.state.combat.has("vars"):
+		game.state.combat.vars["level"] = level  # `fight.level`, for the experience rules
 	if result.begins_with("won"):
-		game.set_value("player.xp", int(game.value("player.xp")) + level * 2)
+		game.set_value("player.xp", int(game.value("player.xp")) + xp(game, "xp won", level * 2))
 		# A creature with trophies offers them instead (SceneRunner, after the fight).
 		if game.creature_field(id, "trophies") == "" and not quiet:
 			drop_loot(game, id)
@@ -775,7 +780,7 @@ static func aftermath(game, id: String, result: String, quiet := false) -> void:
 			game.state.values["infection.bypass"] = game.creature_field(id, "research bypass", "no") == "yes"
 			BodySystem.infect(game, form)
 		game.set_value("player.hp", maxi(1, int(game.value("player.hp"))))
-		game.set_value("player.xp", int(game.value("player.xp")) + level / 2)
+		game.set_value("player.xp", int(game.value("player.xp")) + xp(game, "xp lost", level / 2))
 		# For the rules' `lost:` script: whether this loss infected, and the libido of
 		# the creature it infected as.
 		game.state.combat.vars["infected"] = 1 if infectious else 0
@@ -795,6 +800,15 @@ static func aftermath(game, id: String, result: String, quiet := false) -> void:
 		for pid: String in game.hooks_for(moment):
 			game.runner.play_now(pid, {"situation": quiet})
 	CompanionSystem.after_fight(game, id, result.begins_with("won"))
+
+
+## The experience for a fight won or lost: the combat rules' `xp won` / `xp lost`
+## (expressions; `fight.level` is the creature's level), else twice the level for a
+## win and half of it for a loss.
+static func xp(game, field: String, fallback: int) -> int:
+	var text := rule(game, field, "")
+	var e := Expr.parse(text)
+	return fallback if text == "" or e.has("error") else Expr._num(Expr.evaluate(e, game))
 
 
 ## The combat rules in use (one `== combat_rules` per game), or "".

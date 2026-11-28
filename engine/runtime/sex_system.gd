@@ -59,8 +59,8 @@ static func record(game, taker: String, act: String, giver: String) -> void:
 	game.run_hooks("after sex")
 
 
-## The partner loses a virginity; the line says who took it, in the original's words for
-## each pair (NPCSexAftermath and CreatureSexAftermath).
+## The partner loses a virginity; the line says who took it, in the game's words for
+## each pair (the original's NPCSexAftermath and CreatureSexAftermath).
 static func _take(game, who: String, key: String, other: String, act: String = "") -> void:
 	if key == "" or not _keeps_records(game, who):
 		return
@@ -70,24 +70,34 @@ static func _take(game, who: String, key: String, other: String, act: String = "
 	game.set_value("%s.%s" % [who, key], false)
 	game.set_value("%s.experienced" % who, true)
 	game.state.values["%s.first_%s_partner" % [who, FIRST[key]]] = other
-	var word: String = WORDS[key]
-	var line := ""
-	if who == "player":
-		line = "You have lost your %s to %s!" % [word, _name(game, other, true)] if key != "penile_virgin" \
-			else "You have lost your penile virginity fucking %s!" % _name(game, other, true)
-	elif other == "player":
-		line = "You have taken %s's %s!" % [_name(game, who, false), word]
-	elif game.content.has(other, "character"):
-		# Two characters: the giver "has lost their penile virginity to" the taker, and
-		# "has taken" the taker's virginity.
-		line = "%s has lost their penile virginity to %s!" % [_name(game, who, false), _name(game, other, false)] if key == "penile_virgin" \
-			else "%s has taken %s's %s!" % [_name(game, other, false), _name(game, who, false), word]
-	elif key == "penile_virgin":
-		# A character fucking a creature: "fucking the wolf's ass!" / "fucking the wolf!"
-		line = "%s has lost their penile virginity fucking %s%s!" % [_name(game, who, false), _name(game, other, true), "'s ass" if act == "anal" else ""]
-	else:
-		line = "%s has lost their %s to %s!" % [_name(game, who, false), word, _name(game, other, false)]
-	game.notice(line, false)
+	# The line is the game's (sex_rules `virginity lost`, `virginity taken`, `virginity lost by
+	# others`), with the values VIRGINITY_VALUES say; else the engine's plain one.
+	var said: Dictionary = game.state.values
+	said["virginity.kind"] = key
+	said["virginity.name"] = WORDS[key]
+	said["virginity.owner"] = _name(game, who, false)
+	said["virginity.partner"] = _name(game, other, true)
+	said["virginity.partner_name"] = _name(game, other, false)
+	said["virginity.with"] = "player" if other == "player" else "character" if game.content.has(other, "character") else "creature"
+	said["virginity.act"] = act
+	var field := "virginity lost" if who == "player" else "virginity taken" if other == "player" else "virginity lost by others"
+	var plain: String = {"virginity lost": "You lose your [virginity.name] to [virginity.partner].",
+		"virginity taken": "You take [virginity.owner]'s [virginity.name].",
+		"virginity lost by others": "[virginity.owner] loses their [virginity.name] to [virginity.partner]."}[field]
+	game.notice(RulesText.plain(game, RulesText.raw(game, "sex_rules", field, plain), plain), false)
+
+
+## The values a virginity line reads: the record (virgin, anal_virgin, oral_virgin,
+## penile_virgin), its name, who loses it ("you" for the player), the other (with
+## "the" before a creature, and without), what the other is and the act.
+const VIRGINITY_VALUES := ["virginity.kind", "virginity.name", "virginity.owner", "virginity.partner",
+	"virginity.partner_name", "virginity.with", "virginity.act"]
+const TEXTS := ["virginity lost", "virginity taken", "virginity lost by others"]
+
+
+## Validation of the sex rules' texts.
+static func check(v) -> void:
+	RulesText.check(v, "sex_rules", TEXTS, [])
 
 
 ## Only the player and characters keep virginities and partners; creatures do not.
