@@ -191,7 +191,7 @@ func _load_with_loading_screen(folders: Array) -> void:
 	var info := ContentDB.peek_loading(folders)
 	var sheet: Texture2D = null
 	if info.has("image"):
-		var img := Image.load_from_file(ProjectSettings.globalize_path(str(info.image)))
+		var img := Image.load_from_file(str(info.image))
 		if img != null:
 			sheet = ImageTexture.create_from_image(img)
 	var screen := LoadingScreen.new()
@@ -1406,7 +1406,7 @@ func _pack_image(id: String, art: bool = true) -> Texture2D:
 		return image_cache[id]
 	var path := db.image_file(id) if db != null else ""
 	if path != "":
-		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var img := Image.load_from_file(path)
 		if img != null:
 			var texture := ImageTexture.create_from_image(img)
 			image_cache[id] = texture
