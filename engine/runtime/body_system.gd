@@ -89,14 +89,13 @@ static func infect(game, form: String, all: bool = false, keep_sex: bool = false
 		return
 	game.state.values.erase("infection.bypass")
 	if all:
+		# The original's `turn the Player into` (Sex and Infection Functions.i7x:224-280,
+		# then attributeinfect): the parts, size and descriptors; the sex numbers,
+		# breasts and libido stay the player's (scenes change them on their own).
 		for part in PARTS:
 			if not fields(game, form, part).is_empty():
 				_change_part(game, form, part, false)
-		_breasts(game, form, true)
 		_attributes(game, form)
-		_set_sex_targets(game, form)
-		if game.role("arousal") != "":
-			game.set_value(game.role("arousal"), int(game.content.typed_value("form", form, "libido", "0")))
 		return
 	if rule(game, "resists when") and _rule_chance(game, "resist chance"):
 		_snippet(game, "infection_resisted")

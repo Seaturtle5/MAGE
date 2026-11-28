@@ -71,6 +71,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A loaded game keeps its text variations as whole numbers (a save turned them into decimals, so the restored game differed from the saved one).
 - An event that `replaces trip` answers every try, also a second one in the same turn, unless it sets a `cooldown`; a second try went through as an ordinary trip.
 - Infection moves libido toward the infecting creature's libido when a scene changed it (`~ creature X libido = N`), as the original's libido entry; it read only the form's.
+- `~ transform into X` changes the parts, size and descriptors only, as the original's turn the Player into; it no longer sets the sex numbers, breasts and libido to the form's.
 - A character's or a place's `actions:` menu no longer comes back after an action that took the player elsewhere.
 - The validator warns about `+` and `-` on a time value (they do not move it; use `earlier by` / `later by`), and allows `earlier by` / `later by` on `last_sex` and `last_fight`.
 
