@@ -43,6 +43,7 @@ var _moments_raised: Dictionary = {}  ## moments a scene raises with `~ moment <
 var _moments_heard: Dictionary = {}  ## a game's own moments hooks listen to -> [path, line]
 var _fight_scenes: Dictionary = {}  ## scenes a fight's script plays or hands over to
 var _only: Array[String] = []  ## pack folders whose scripts are checked; empty: all
+var _forget := false  ## let checked scripts go as the check goes on (see run())
 
 
 ## Whether a file's scripts are checked (see run()).
@@ -89,9 +90,16 @@ func _program_checked(pid: String) -> bool:
 ## fields and rules still cover everything; those that weigh all scripts
 ## against each other (a moment no scene raises, a result nothing sets) are
 ## left to a full check.
-static func run(content: ContentDB, only: Array = []) -> void:
+##
+## With `forget`, the scripts are not kept compiled as they are checked: every
+## so often what was compiled goes, and a later script that plays a scene
+## compiles it again. Content loaded to be played does this (ContentDB.load_folders()),
+## as all scripts compiled at once held most of a gigabyte; a tool that keeps
+## checking the same content keeps them.
+static func run(content: ContentDB, only: Array = [], forget := false) -> void:
 	var v := Validator.new()
 	v.db = content
+	v._forget = forget
 	for folder: String in only:
 		v._only.append(folder.trim_suffix("/") + "/")
 	# Each step says what it checks, for a loading screen (ContentDB.progress()).
@@ -1564,6 +1572,9 @@ func _check_programs() -> void:
 	for k in pids.size():
 		if k % 250 == 0:
 			db._set_progress("Checking content", "Scenes and scripts", k, pids.size())
+		if _forget and k % 5000 == 4999:
+			db._programs.clear()
+			ContentDB.forget_compiled()
 		var pid: String = pids[k]
 		var prog := db.program(pid)
 		if prog == null:

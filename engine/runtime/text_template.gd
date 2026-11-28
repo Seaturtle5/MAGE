@@ -35,9 +35,10 @@ static func forget() -> void:
 
 
 static func compile(text: String, key: String = "") -> Dictionary:
-	var cache_key := key + "\u0001" + text
+	# Kept by key, then by the text itself: the text is shared, not copied into a
+	# joined key (that copy of every text in the packs once took 200 MB).
 	_cache_lock.lock()
-	var known: Variant = _cache.get(cache_key)
+	var known: Variant = _cache.get(key, {}).get(text)
 	_cache_lock.unlock()
 	if known != null:
 		return known
@@ -54,7 +55,9 @@ static func compile(text: String, key: String = "") -> Dictionary:
 	else:
 		result = {"parts": parts}
 	_cache_lock.lock()
-	_cache[cache_key] = result
+	if not _cache.has(key):
+		_cache[key] = {}
+	_cache[key][text] = result
 	_cache_lock.unlock()
 	return result
 

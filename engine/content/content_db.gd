@@ -429,11 +429,16 @@ func load_folders(folders: Array) -> void:
 	var order := _load_order(found)
 	for i in order.size():
 		_set_progress("Loading packs", str(found[order[i]].name), i, order.size())
+		var first := _parse_results.size()
 		load_pack(found[order[i]].path)
+		_drop_source_lines(_parse_results.slice(first))
 	_set_progress("Linking content", "", order.size(), order.size())
 	_finish()
 	_set_progress("Checking content", "", order.size(), order.size())
-	Validator.run(self)
+	Validator.run(self, [], true)
+	# Play needs only the scripts it reaches, compiled again when first played.
+	_programs.clear()
+	forget_compiled()
 	_set_progress("Done", "", order.size(), order.size())
 
 
@@ -544,6 +549,23 @@ static func peek_loading(folders: Array) -> Dictionary:
 					var frames := int(str(d.fields["loading frames"].value)) if d.fields.has("loading frames") else 1
 					out = {"image": sheets[randi() % sheets.size()], "frames": maxi(frames, 1)}  # one of them, at random
 	return out
+
+
+## Lets the definitions' raw lines go as each pack is read, for content loaded
+## to be played (load_folders()): the game reads their fields and parsed scripts,
+## and the raw lines held about a third of the loaded content's memory. A field's
+## lines stay (linking reads them, and a field's script is compiled when first
+## played), and so do the few lines the map reads for exits that scripts change
+## (MapLayout.changed_exits()). A tool that edits or layers content loads its
+## packs with load_pack() and keeps them.
+func _drop_source_lines(results: Array) -> void:
+	for r: FscParser.Result in results:
+		for d in r.definitions:
+			var kept: Array[FscParser.Line] = []
+			for l in d.body:
+				if "exit of" in l.text:
+					kept.append(l)
+			d.body = kept
 
 
 ## Loads one pack folder (all .fsc files below it).
