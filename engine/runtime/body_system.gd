@@ -612,7 +612,7 @@ static func _libido_drift(game, form: String) -> void:
 	var path: String = game.role("arousal")
 	if path == "":
 		return
-	var target := int(game.content.typed_value("form", form, "libido", "0"))
+	var target := _target_libido(game, form)
 	var old: int = game.role_number("arousal")
 	if old >= target:
 		return
@@ -624,6 +624,19 @@ static func _libido_drift(game, form: String) -> void:
 		_snippet(game, "infection_libido_80")
 	elif old < 50 and lib > 49:
 		_snippet(game, "infection_libido_50")
+
+
+## The libido an infection draws toward: the form's, or the infecting creature's
+## when a scene changed it in play (`~ creature X libido = N`; the original's
+## libido entry of the creature row it infects with, Infections.i7x:480-490).
+static func _target_libido(game, form: String) -> int:
+	var creature := str(game.state.values.get("infection.creature", ""))
+	if creature == "" or not game.content.has(creature, "creature") or game.creature_field(creature, "form", creature) != form:
+		creature = form if game.content.has(form, "creature") else ""
+	var key := "creature.%s.libido" % creature
+	if creature != "" and game.state.values.has(key):
+		return int(game.state.values[key])
+	return int(game.content.typed_value("form", form, "libido", "0"))
 
 
 static func _snippet(game, id: String) -> void:

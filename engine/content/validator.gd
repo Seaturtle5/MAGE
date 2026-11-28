@@ -2045,7 +2045,7 @@ func _check_effect(e: Dictionary, line: int, owner: String) -> void:
 				_check_path(p, line)
 		"set_time", "shift_time":
 			_check_path(e.path, line)
-			if db.values.get(e.path, {}).get("kind", "") != "time" and not StorySystem.time_path(self, e.path):
+			if not _is_time(e.path):
 				_err(line, "'%s' is not a time value; only time values can be set to some turns ago or in some turns." % e.path)
 			for p in Expr.paths(e.by):
 				_check_path(p, line)
@@ -2061,10 +2061,22 @@ func _check_effect(e: Dictionary, line: int, owner: String) -> void:
 					_check_expr(bound, line)
 			elif e.amount.has("value"):
 				_check_expr(e.amount.value, line)
+			if e.op == "change" and _is_time(e.path):
+				_warn(line, "%s is a time value: + and - do not move it. Use '~ %s earlier by N turns' or '~ %s later by N turns'." % [e.path, e.path, e.path])
 		"survival":
 			if e.amount.has("value"):
 				for p in Expr.paths(e.amount.value):
 					_check_path(p, line)
+
+
+## A value that holds a turn stamp: a declared time, a character's or the player's
+## last_sex or last_fight, or such a value of the character an item is given to.
+func _is_time(path: String) -> bool:
+	if db.values.get(path, {}).get("kind", "") == "time" or StorySystem.time_path(self, path):
+		return true
+	var parts := path.split(".")
+	return parts.size() == 2 and parts[1] in ["last_sex", "last_fight"] \
+		and (parts[0] == "player" or db.has(parts[0], "character") or db.has(parts[0], "creature"))
 
 
 ## The value paths in an expression exist, and those read as lists (`entry 1 of x.list`) are lists.

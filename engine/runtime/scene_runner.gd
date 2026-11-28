@@ -742,6 +742,18 @@ func _pop() -> void:
 		game.run_hooks("after using an item")  # after any item's use (the end of the original's process)
 
 
+## The `actions:` menu of a character or a place the player is no longer at.
+func _actions_left_behind(id: String) -> bool:
+	if not id.ends_with(".actions"):
+		return false
+	var owner := id.trim_suffix(".actions")
+	if game.content.has(owner, "character"):
+		return game.where(owner) != game.state.location
+	if game.content.has(owner, "location"):
+		return owner != game.state.location
+	return false
+
+
 func _goto(target: String) -> void:
 	match target:
 		"end":
@@ -790,6 +802,12 @@ func _offer_choices(f: Dictionary, ins: Dictionary) -> bool:
 
 func _menu_step(m: Dictionary) -> bool:
 	var menu: Dictionary = game.content.menus[m.id]
+	if not m.get("fresh", false) and _actions_left_behind(str(m.id)):
+		# A character's or a place's `actions:` menu closes once the player is no longer
+		# there: an action took the player elsewhere (the original's typed commands, which
+		# never came back to a list).
+		frames.erase(m)
+		return false
 	if m.get("pause", false):
 		m.erase("pause")
 		game.emit({"type": "page_break"})
