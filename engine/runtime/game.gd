@@ -2080,7 +2080,7 @@ func pass_turn() -> void:
 const HOOK_MOMENTS := ["each turn", "day starts", "night starts", "captivity starts", "captivity round", "after sex", "player hits",
 	"after resting", "resting", "instead of resting", "game starts", "while travelling", "infection", "player's turn", "after import",
 	"arriving", "hunting", "random meeting", "instead of birth", "instead of child", "after birth", "instead of defeated",
-	"using an item", "after using an item"]
+	"using an item", "after using an item", "fight won", "fight lost"]
 ## Moments about one character: "instead of talking to adam", "instead of sex with adam".
 const HOOK_CHARACTER_MOMENTS := ["instead of talking to ", "instead of sex with "]
 ## Moments about one item: "after using water_bottle" (a use that was not cancelled),

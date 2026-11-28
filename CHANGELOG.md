@@ -39,6 +39,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - An item's `in combat when:` condition: the item is offered and usable in a fight only while it holds (an item that stops working until it is repaired).
 - Hook moment `random meeting`: before a random meeting draws its creature, `~ meeting may meet X [N times]` adds creatures from anywhere to the draw (something that follows the player wherever they go).
 - `player is ambushed` holds while a creature strikes first in a random meeting, before the player's first turn, so its attack can hold back on that blow (a cop's last warning).
+- Hooks `on: fight won` and `on: fight lost` play after a fight ends that way, after the combat rules' `won:` or `lost:` and before companions gain experience (a companion counting the fights it won beside the player); in a quiet fight `player is in an event` holds in them.
 
 **Fixed**
 - `~ feat + X` plays the feat's `gained:`, as a feat chosen at a level-up does; `quietly` only adds the feat.

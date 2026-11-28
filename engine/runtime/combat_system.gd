@@ -787,6 +787,13 @@ static func aftermath(game, id: String, result: String, quiet := false) -> void:
 		var outcome := "won" if result.begins_with("won") else "lost" if result.begins_with("lost") else ""
 		if outcome != "":
 			_play(game, game.content.program("combat_rules:%s#%s" % [rules, outcome]))
+	# Hooks `on: fight won` / `on: fight lost` play next, as scenes, before the companions'
+	# experience and level ups (the original's own lines at the end of its win and lose
+	# phrases); in a quiet fight they are part of it (`player is in an event` holds).
+	var moment := "fight won" if result.begins_with("won") else "fight lost" if result.begins_with("lost") else ""
+	if moment != "":
+		for pid: String in game.hooks_for(moment):
+			game.runner.play_now(pid, {"situation": quiet})
 	CompanionSystem.after_fight(game, id, result.begins_with("won"))
 
 

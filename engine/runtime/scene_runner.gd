@@ -41,21 +41,22 @@ var _now_base := -1
 
 
 ## Runs a program right away (for effects that trigger scenes during a turn).
-func play_now(pid: String) -> void:
+## `extra` goes into its frame (`{"situation": true}`: it plays as part of a situation).
+func play_now(pid: String, extra: Dictionary = {}) -> void:
 	if status in ["choice", "continue", "combat", "input"]:
-		_deferred.append(pid)  # not on top of the frame that waits for the player
+		_deferred.append([pid, extra])  # not on top of the frame that waits for the player
 		return
 	if status == "running":
 		if _now_base < 0 or _now_base > frames.size():
 			_now_base = frames.size()
 		var before := frames.size()
-		_push(pid, {})
+		_push(pid, extra)
 		var added := frames.slice(before)
 		frames.resize(before)
 		for i in added.size():
 			frames.insert(_now_base + i, added[i])
 		return
-	_push(pid, {})
+	_push(pid, extra)
 	if status == "idle":
 		# Content run between actions (hooks, meters): if it says nothing, the player's
 		# view stays as it was instead of the location being shown again.
@@ -707,7 +708,7 @@ func run() -> void:
 	if not _deferred.is_empty():
 		# The first asked plays first: pushed last, on top.
 		for i in range(_deferred.size() - 1, -1, -1):
-			_push(str(_deferred[i]), {})
+			_push(str(_deferred[i][0]), _deferred[i][1])
 		_deferred.clear()
 		run()
 		return
