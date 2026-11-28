@@ -110,7 +110,11 @@ static func _opening(game, id: String) -> void:
 				game.notice(rule_text(game, "surprise spotted", ""), false)
 		else:
 			game.notice(rule_text(game, "surprise", "The creature gets the drop on you!"), false)
+			# `player is ambushed` holds during this blow (the original's first strike,
+			# before the Combat Menu set inafight).
+			game.state.combat["ambush"] = true
 			_retaliate(game)
+			game.state.combat.erase("ambush")
 	if game.state.combat.result != "" or rule(game, "first shot", "") == "":
 		return
 	var w := ItemSystem.weapon(game)

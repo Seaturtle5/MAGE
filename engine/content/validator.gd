@@ -2362,7 +2362,7 @@ func _check_condition(c: Dictionary, line: int, owner: String) -> void:
 				_err(line, "'%s is ready' tests an event's requirements, but %s is not an event." % [c.who, c.who])
 				return
 			if c.adjective not in ["male", "female", "herm", "neuter", "resolved", "active", "ready", "companion", "lonely", "here", "virgin", "oral virgin", "anal virgin", "penile virgin", "collected",
-					"naked", "barefoot", "barecrotch", "barechest", "overburdened", "fighting", "pregnant", "in heat", "in female heat", "in mpreg heat", "vulnerable to heat", "heat paused", "creature picked", "captive", "dead", "imprisoned", "gone", "arrived by walking", "arrived by travelling", "in an event", "pure", "male preferred", "female preferred", "herm preferred", LooksSystem.LOOKING, "hunting"]:
+					"naked", "barefoot", "barecrotch", "barechest", "overburdened", "fighting", "ambushed", "pregnant", "in heat", "in female heat", "in mpreg heat", "vulnerable to heat", "heat paused", "creature picked", "captive", "dead", "imprisoned", "gone", "arrived by walking", "arrived by travelling", "in an event", "pure", "male preferred", "female preferred", "herm preferred", LooksSystem.LOOKING, "hunting"]:
 				_check_path("%s.%s" % [c.who, c.adjective.replace(" ", "_")], line)
 		"lives_at", "is_at":
 			if c.who != "player":

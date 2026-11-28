@@ -744,6 +744,10 @@ func adjective(who: String, adj: String) -> bool:
 			# creature's `victory` or `defeated` scene and the rest of its aftermath (the
 			# original set it back to 0 only once the Combat Menu had returned).
 			return who == "player" and not state.combat.is_empty()
+		"ambushed":
+			# The creature's first strike of a random meeting, before the player's first
+			# turn (the original's inafight, still 0 then).
+			return who == "player" and bool(state.combat.get("ambush", false))
 		"hunting":
 			# The original's ishunting: the meeting going on came from a hunt for that creature.
 			return who == "player" and FightControlSystem.hunting(self)
