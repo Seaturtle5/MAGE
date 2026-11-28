@@ -5,7 +5,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 ## Next version (not built yet)
 
 **New**
-- The game needs about half the memory with many packs: a definition's raw lines go once its pack is read, the content check lets checked scripts go as it goes, and scripts are compiled again when first played (all 59 Flexible Survival packs: 2.4 GB at most, now 1.3 GB).
+- The game needs about a third of the memory with many packs: a definition's raw lines go once its pack is read, scene scripts and script fields are kept as compact lines and parsed when first played, and the content check lets checked scripts go as it goes (all 59 Flexible Survival packs: 2.4 GB at most, now 0.75 GB). Loading takes a few seconds longer.
 
 **Fixed**
 - Pack pictures load from their own path, also from packs inside the game (`res://packs`), as in an Android build where no folder lies beside the program.

@@ -51,7 +51,23 @@ class Field:
 	var name: String
 	var value: String
 	var line: int
-	var children: Array[Line] = []
+	## Its indented lines. A packed field (pack()) gives them again from compact
+	## lines each time they are read, so changing what it gives changes nothing.
+	var children: Array[Line]:
+		get:
+			return _children if _packed == null else _packed.unpack()
+		set(lines):
+			_children = lines
+			_packed = null
+	var _children: Array[Line] = []
+	var _packed: PackedLines = null
+
+	## Keeps its lines compact (a script field of content loaded to be played,
+	## read when its script is compiled).
+	func pack() -> void:
+		if _packed == null and not _children.is_empty():
+			_packed = PackedLines.pack(_children)
+			_children = []
 
 	func has_children() -> bool:
 		for l in children:
@@ -70,10 +86,69 @@ class Definition:
 	var fields: Dictionary = {}  ## name -> Field (first occurrence)
 	var field_order: Array[String] = []
 	var options: Array = []  ## `*` lines at field level (menus, observe ...)
-	var nodes: Array = []  ## parsed script, for script types
+	var nodes: Array = []  ## parsed script, for script types (see script_nodes())
 	var body: Array[Line] = []
 	## The exits its scripts make in play, found once by MapLayout; null until then.
 	var changed_exits: Variant = null
+	## Where the script starts in body, for script types.
+	var script_start := 0
+	## The script's lines kept compact in place of `nodes` (PackedLines, one per
+	## part: its own, then those extensions add), for content loaded to be played.
+	var packed_script: Array = []
+
+	## The parsed script: `nodes`, or the compact lines parsed again (not kept;
+	## a program compiled from them is). Problems were reported when first read.
+	func script_nodes() -> Array:
+		if packed_script.is_empty():
+			return nodes
+		var out: Array = []
+		var r := Result.new()
+		for part: PackedLines in packed_script:
+			out.append_array(FscParser.parse_script(part.unpack(), r))
+		return out
+
+	## Whether it has a script, parsed or compact.
+	func has_script() -> bool:
+		return not nodes.is_empty() or not packed_script.is_empty()
+
+	## Keeps the script as compact lines and lets the parsed one go.
+	func pack_script() -> void:
+		if nodes.is_empty() or not packed_script.is_empty():
+			return
+		var rest: Array[Line] = []
+		rest.assign(body.slice(script_start))
+		packed_script = [PackedLines.pack(rest)]
+		nodes = []
+
+
+## Lines kept compact: numbers, indents and the texts as UTF-8, about a tenth of
+## the memory of Line objects; unpack() gives the same lines again.
+class PackedLines:
+	var numbers: PackedInt32Array
+	var indents: PackedInt32Array
+	var text: PackedByteArray  ## the texts joined by "\n"
+
+	static func pack(lines: Array[Line]) -> PackedLines:
+		var p := PackedLines.new()
+		var texts := PackedStringArray()
+		p.numbers.resize(lines.size())
+		p.indents.resize(lines.size())
+		texts.resize(lines.size())
+		for i in lines.size():
+			p.numbers[i] = lines[i].number
+			p.indents[i] = lines[i].indent
+			texts[i] = lines[i].text
+		p.text = "\n".join(texts).to_utf8_buffer()
+		return p
+
+	func unpack() -> Array[Line]:
+		var out: Array[Line] = []
+		if numbers.is_empty():
+			return out
+		var texts := text.get_string_from_utf8().split("\n")
+		for i in numbers.size():
+			out.append(Line.new(numbers[i], indents[i], texts[i]))
+		return out
 
 
 ## Result of parsing one file.
@@ -162,6 +237,7 @@ static func _read_body(d: Definition, result: Result) -> void:
 				break
 		var rest: Array[Line] = []
 		rest.assign(d.body.slice(start))
+		d.script_start = start
 		d.nodes = parse_script(rest, result)
 		return
 	_read_fields(d, result)

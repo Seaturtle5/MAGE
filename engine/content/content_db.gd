@@ -227,6 +227,7 @@ var line_paths: Dictionary = {}  ## Line -> path, for lines another file added b
 var levels: Dictionary = {}
 var _programs: Dictionary = {}
 var _parse_results: Array = []
+var _mentions_exits: Dictionary = {}  ## files with "exit of" in them, whose lines the map may read (_drop_source_lines())
 var _map_layout: MapLayout = null
 ## Art packs (a pack with `art: replaces` or `art: fallback`): their `image:`
 ## extensions, "type:id" -> [{"pack", "image", "replaces"}] in load order.
@@ -330,6 +331,8 @@ func _extendable(target: FscParser.Definition) -> FscParser.Definition:
 	copy.field_order = target.field_order.duplicate()
 	copy.options = target.options
 	copy.nodes = target.nodes
+	copy.packed_script = target.packed_script
+	copy.script_start = target.script_start
 	copy.body = target.body
 	for name: String in target.fields:
 		copy.fields[name] = target.fields[name]
@@ -551,20 +554,27 @@ static func peek_loading(folders: Array) -> Dictionary:
 	return out
 
 
-## Lets the definitions' raw lines go as each pack is read, for content loaded
-## to be played (load_folders()): the game reads their fields and parsed scripts,
-## and the raw lines held about a third of the loaded content's memory. A field's
-## lines stay (linking reads them, and a field's script is compiled when first
-## played), and so do the few lines the map reads for exits that scripts change
-## (MapLayout.changed_exits()). A tool that edits or layers content loads its
-## packs with load_pack() and keeps them.
+## Makes content loaded to be played (load_folders()) small as each pack is read:
+## Line objects and parsed scripts took about ten times the memory of the text.
+## - A definition's raw lines go: the game reads its fields and scripts. The few
+##   the map reads for exits that scripts change stay (MapLayout.changed_exits()).
+## - A scene's or text's parsed script is kept as compact lines, parsed again when
+##   compiled (FscParser.Definition.script_nodes()).
+## - So are the lines of script fields; other fields keep theirs (the game reads them).
+## A tool that edits or layers content loads its packs with load_pack() and keeps all.
 func _drop_source_lines(results: Array) -> void:
 	for r: FscParser.Result in results:
 		for d in r.definitions:
+			d.pack_script()
+			var schema: Dictionary = SCHEMA.get(d.type, {})
+			for name: String in d.fields:
+				if schema.get(name, "") == "script":
+					(d.fields[name] as FscParser.Field).pack()
 			var kept: Array[FscParser.Line] = []
-			for l in d.body:
-				if "exit of" in l.text:
-					kept.append(l)
+			if _mentions_exits.has(r.path):
+				for l in d.body:
+					if "exit of" in l.text:
+						kept.append(l)
 			d.body = kept
 
 
@@ -577,6 +587,8 @@ func load_pack(pack_path: String) -> void:
 		var text := FileAccess.get_file_as_string(f)
 		_check_unconverted(text, f)
 		var r := FscParser.parse(text, f)
+		if "exit of" in text:
+			_mentions_exits[f] = true
 		diagnostics.append_array(r.diagnostics)
 		_parse_results.append(r)
 		for d in r.definitions:
@@ -995,10 +1007,11 @@ func _finish() -> void:
 				pass  # the definition's own picture wins: an art pack's picture is only a fallback
 			else:
 				error(d.path, f.line, "Field '%s' cannot be extended; use '== replace %s %s' to change it." % [name, d.type, d.id])
-		if d.type in ["scene", "text"] and not d.nodes.is_empty():
+		if d.type in ["scene", "text"] and d.has_script():
 			# "== extend text self_description_marks": its lines follow the text's own.
 			target = _extendable(target)
 			target.nodes = target.nodes + d.nodes
+			target.packed_script = target.packed_script + d.packed_script
 			_programs.erase(d.id)
 		if not d.options.is_empty() and menus.has(d.id):
 			var menu := _own_menu(d.id)
@@ -1368,7 +1381,7 @@ func program(pid: String, owner_type: String = "") -> Program:
 			d = get_def("text", pid)
 		if d == null:
 			return null
-		nodes = d.nodes
+		nodes = d.script_nodes()
 		path = d.path
 	var prog := Program.compile(key, nodes, path)
 	for e in prog.errors:

@@ -1572,7 +1572,7 @@ func _check_programs() -> void:
 	for k in pids.size():
 		if k % 250 == 0:
 			db._set_progress("Checking content", "Scenes and scripts", k, pids.size())
-		if _forget and k % 5000 == 4999:
+		if _forget and k % 1000 == 999:
 			db._programs.clear()
 			ContentDB.forget_compiled()
 		var pid: String = pids[k]
