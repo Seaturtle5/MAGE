@@ -5,9 +5,11 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 ## Next version (not built yet)
 
 **New**
+- Test runs: an `effect LINE` step in scenarios, and `answer TEXT` in screenshot steps for a typed answer.
 - The game needs about a third of the memory with many packs: a definition's raw lines go once its pack is read, scene scripts and script fields are kept as compact lines and parsed when first played, and the content check lets checked scripts go as it goes (all 59 Flexible Survival packs: 2.4 GB at most, now 0.75 GB). Loading takes a few seconds longer.
 
 **Fixed**
+- A scene that a rest's or a fast travel's turn starts and that waits for the player (a birth asking for the child's name, a choice) no longer loses its text box or choices under the rest's last line or the trip, which left the game stuck; rest and fast travel now play as steps in the original's order (the turn, then the rest of the rest or the trip).
 - Pack pictures load from their own path, also from packs inside the game (`res://packs`), as in an Android build where no folder lies beside the program.
 
 ## 1.0.3 (2026-11-28)

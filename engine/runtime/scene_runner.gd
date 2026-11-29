@@ -339,11 +339,17 @@ func run() -> void:
 		if f.kind == "rest_tail":
 			# A rest after its `resting` hooks: the healing and the two turns, then the
 			# `after resting` hooks and the rest rules' `rested` text, in that order.
+			# The second turn is a step of its own, so what the first one starts (a birth)
+			# plays before it, as in the original (Rest.i7x:81-84).
 			frames.pop_back()
 			frames.append({"kind": "rest_done"})
 			frames.append({"kind": "hooks", "moment": "after resting"})
+			frames.append({"kind": "rest_turn"})
 			RestSystem.recover(game, str(f.quality))
 			game.pass_turn()
+			continue
+		if f.kind == "rest_turn":
+			frames.pop_back()
 			game.pass_turn()
 			continue
 		if f.kind == "rest_done":
@@ -368,6 +374,10 @@ func run() -> void:
 					found_text = "You come across %s." % game.content.typed_value("location", f.place, "name", f.place)
 				game.notice(found_text, false)
 			game.go_to(f.place)
+			continue
+		if f.kind == "travel_way":
+			frames.pop_back()
+			_travel_way(str(f.place))
 			continue
 		if f.kind == "met":
 			# After a talk or sex scene: the character counts as met from now on.
@@ -1782,25 +1792,15 @@ func _act(action: String, arg: String) -> bool:
 				_queue_event(instead)
 				run()
 				return true
-			game.pass_turn()
+			# As steps of the runner, in the original's order (Navigation.i7x:256-276): the
+			# turn, the way there, the hooks "while travelling" (a companion's chatter on
+			# the way), then arriving. A scene the turn starts that waits for the player (a
+			# birth asking for the child's name) is answered before the trip goes on.
 			frames.append({"kind": "travel", "place": arg})
-			# Hooks "while travelling" (a companion's chatter on the way), before arriving.
 			frames.append({"kind": "hooks", "moment": "while travelling"})
-			# On the way a creature of the outside may find the player (Navigation.i7x:262-271:
-			# a d20 below 10 minus the perception bonus), and after it another one (the combat
-			# rules' `second fight when`); else the hunting rules' `safe travel` line.
-			var pool := encounter_pool("outside")
-			var bonus: int = (int(game.value("player.perception")) - 10) / 2
-			if not pool.is_empty() and game.rng.range_int(1, 20) < 10 - bonus:
-				_queue_second_fight(pool)
-				start_encounter(CombatSystem.draw(game, pool))
-			else:
-				var place_name: String = db.field_value(arg, "name", arg)
-				if HuntSystem._field(game, "safe travel") != "":
-					HuntSystem.say(game, "safe travel", place_name)
-				else:
-					game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s." % place_name, "bold": false, "italic": false, "class": ""}]})
-				run()
+			frames.append({"kind": "travel_way", "place": arg})
+			frames.append({"kind": "turn", "turns": 1})
+			run()
 			return true
 		"rest":
 			var blocker := RestSystem.blocking_condition(game)
@@ -1845,21 +1845,17 @@ func _act(action: String, arg: String) -> bool:
 				RestSystem.play(game, "undisturbed")
 			elif bedding.get("feat", false) and not guarded:
 				RestSystem.play(game, "sheltered")  # a nap on a feat's own bedding where it is safe
+			# The healing, the two turns, the hooks "after resting" (a rest that was not
+			# interrupted) and the rest rules' `rested` text play as steps of the runner
+			# (rest_tail), so a scene a passing turn starts that waits for the player (a
+			# birth asking for the child's name) plays before the `rested` text, not under it.
+			frames.append({"kind": "rest_tail", "quality": bedding.quality})
 			if not game.hooks_for("resting").is_empty():
 				# Hooks "resting" (the original's additions to carry out resting, such as a
 				# companion's nap) play before the healing and may break the page; the rest
 				# goes on after them.
-				frames.append({"kind": "rest_tail", "quality": bedding.quality})
 				frames.append({"kind": "hooks", "moment": "resting"})
-				run()
-				return true
-			RestSystem.recover(game, bedding.quality)
-			game.pass_turn()
-			game.pass_turn()
-			# Hooks "after resting" (a rest that was not interrupted), in pack load order.
-			game.run_hooks("after resting")
-			RestSystem.play(game, "rested")  # how the player feels after it
-			show_location()
+			run()
 			return true
 	return false
 
@@ -2283,6 +2279,24 @@ func _creature_roll() -> bool:
 ## After a random fight another creature may find the player (the combat rules'
 ## `second fight when`, the original's Hard Mode and Bad Luck): queued below the
 ## first meeting, with the `second fight` text before it.
+## The way of a fast travel: a creature of the outside may find the player
+## (Navigation.i7x:262-271: a d20 below 10 minus the perception bonus), and after it
+## another one (the combat rules' `second fight when`); else the hunting rules'
+## `safe travel` line.
+func _travel_way(place: String) -> void:
+	var pool := encounter_pool("outside")
+	var bonus: int = (int(game.value("player.perception")) - 10) / 2
+	if not pool.is_empty() and game.rng.range_int(1, 20) < 10 - bonus:
+		_queue_second_fight(pool)
+		frames.append({"kind": "encounter", "creature": CombatSystem.draw(game, pool), "pc": 0, "title": true, "hunted": false})
+		return
+	var place_name: String = game.content.field_value(place, "name", place)
+	if HuntSystem._field(game, "safe travel") != "":
+		HuntSystem.say(game, "safe travel", place_name)
+	else:
+		game.emit({"type": "paragraph", "spans": [{"text": "You travel to %s." % place_name, "bold": false, "italic": false, "class": ""}]})
+
+
 func _queue_second_fight(pool: Array) -> void:
 	var id := CombatSystem.rules_id(game)
 	if id == "":

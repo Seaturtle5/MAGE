@@ -20,7 +20,7 @@ extends Control
 ## start at a location) and the other options of LaunchOptions for trying
 ## out a pack (`--only-packs`, `--data DIR`, `--scenario ID`, `--play ID`,
 ## `--set PATH=VALUE`, `--debug [N]`), and for automated screenshots
-## `--steps "new bunker_start;go up"` with `--shot path.png` (also `reveal`,
+## `--steps "new bunker_start;go up"` with `--shot path.png` (also `answer TEXT`, `reveal`,
 ## `open areas`, `open map <area>`).
 
 const MapView := preload("res://ui/map_view.gd")
@@ -3814,6 +3814,10 @@ func _take_screenshot() -> void:
 					_continue()
 				elif mode == "moment":
 					_finish_moment()
+			"answer":
+				# "answer Billy": a typed answer (~ ask), as typed in the box and OK pressed.
+				if game.runner.enter_text(arg):
+					_drain()
 			"filter", "level":
 				# Content settings, as on the settings screen: "filter furry banned", "level anal more".
 				var words := arg.split(" ", false)
