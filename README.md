@@ -198,6 +198,8 @@ Then copy the engine's program into the folder and give it the game's name.
 - A built game skips the content check when it starts, because the build did it. Packs lying beside it (in `packs/` next to the program, or the player's own) still load and are checked. A content file built by another version of the engine is checked again in full.
 - A built game keeps its saves and settings in a folder of its own inside the engine's data folder (`games/<the game pack's ID>`), so two games made with the engine do not share them.
 
+On macOS the content file lies inside the app, in `Contents/Resources`. The app's signature seals every file of the app, so a content file put in afterwards has to be added to the seal (the MAGE editor does this when it builds a game).
+
 For the web, the game is the engine's web files (`index.html` and the files beside it, a web export of this project) with the game's `content.mage` in the same folder. The page fetches the content file when it opens. It needs a web host: a browser does not run it from a folder. A browser keeps the whole content file in memory, so this suits games of ordinary size.
 
 ## Layout
