@@ -88,7 +88,7 @@ var scene_links: HBoxContainer  ## "Add image" / "Change image" under the scene'
 var scene_plate: Control  ## the framed picture beside a scene's text
 var scene_credit: Label
 var scene_caption: Control  ## the credit and the links, under the scene's picture
-var image_cache: Dictionary = {}
+var pictures := PictureCache.new()  ## the content pictures shown lately, shrunk to the screen
 var icon_cache: Dictionary = {}
 
 # Panels
@@ -142,6 +142,9 @@ var pending_import := ""  ## export files to import once the new game's opening 
 
 
 func _ready() -> void:
+	var screen := _largest_screen()
+	if screen.x > 0 and screen.y > 0:
+		pictures.box = screen
 	var args := OS.get_cmdline_user_args()
 	launch = LaunchOptions.parse(args)
 	if launch.data != "":
@@ -674,7 +677,7 @@ func _show_location() -> void:
 	plate.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var links := HBoxContainer.new()
 	links.add_theme_constant_override("separation", 12)
-	_image_links(links, "location", str(e.id), _pack_image(str(e.image)) != null)
+	_image_links(links, "location", str(e.id), _has_picture(str(e.image)))
 	plate.add_child(links)
 	banner.add_child(plate)
 	stage_box.add_child(banner)
@@ -1386,7 +1389,7 @@ func _refresh_status() -> void:
 			break
 	quest_label.text = tracked if tracked != "" else "No open quests."
 	mini_map.data = game.map_data()
-	mini_map.background = _pack_image(str(mini_map.data.image)) if str(mini_map.data.image) != "" else null
+	mini_map.background = _pack_image(str(mini_map.data.image), true, true) if str(mini_map.data.image) != "" else null
 	mini_map.queue_redraw()
 
 
@@ -1399,19 +1402,28 @@ func _set_meter(key: String, v: int, maxv: int) -> void:
 ## A content picture by its image ID (null if none). The game's pictures follow the
 ## Display settings: Pictures hidden, or an artist hidden, shows none (the original's
 ## graphics setting and artist blocking); `art: false` for the menu's own branding.
-func _pack_image(id: String, art: bool = true) -> Texture2D:
+## `cover` for a picture that fills the window behind something (a map, the menu):
+## it is kept large enough to cover the screen.
+func _pack_image(id: String, art: bool = true, cover: bool = false) -> Texture2D:
 	if art and not _picture_allowed(id):
 		return null
-	if image_cache.has(id):
-		return image_cache[id]
-	var path := db.image_file(id) if db != null else ""
-	if path != "":
-		var img := Image.load_from_file(path)
-		if img != null:
-			var texture := ImageTexture.create_from_image(img)
-			image_cache[id] = texture
-			return texture
-	return null
+	if pictures.has(id, cover):
+		return pictures.texture(id, "", cover)
+	return pictures.texture(id, db.image_file(id) if db != null else "", cover)
+
+
+## Whether a picture would be shown for this image ID, without loading it.
+func _has_picture(id: String) -> bool:
+	return id != "" and db != null and _picture_allowed(id) and db.image_file(id) != ""
+
+
+## The pixels of the largest screen: no view can show a picture larger than that.
+func _largest_screen() -> Vector2i:
+	var largest := Vector2i.ZERO
+	for i in DisplayServer.get_screen_count():
+		var screen := DisplayServer.screen_get_size(i)
+		largest = Vector2i(maxi(largest.x, screen.x), maxi(largest.y, screen.y))
+	return largest
 
 
 ## Whether a picture may be shown: pictures are on and its artist is not hidden.
@@ -1512,7 +1524,7 @@ func _choose_picture(type: String, id: String) -> void:
 
 ## Shows changed pictures at once (a picture added or removed, an art pack switched).
 func _refresh_pictures(reopen_inventory: bool = true) -> void:
-	image_cache.clear()
+	pictures.clear()
 	if game == null:
 		return
 	if reopen_inventory and overlay != null and inv_selected != "":
@@ -1532,7 +1544,7 @@ func _refresh_pictures(reopen_inventory: bool = true) -> void:
 
 
 func _image_or_placeholder(id: String, name: String) -> Texture2D:
-	var texture := _pack_image(id)
+	var texture := _pack_image(id, true, true)  # a banner fills its box with the picture
 	if texture != null:
 		return texture
 	# A soft gradient derived from the name, until real art exists.
@@ -1971,7 +1983,7 @@ func _item_details(items: Array) -> Control:
 	col.add_child(frame)
 	var item_links := HBoxContainer.new()
 	item_links.add_theme_constant_override("separation", 12)
-	_image_links(item_links, "item", str(it.id), _pack_image(game.content.image_of("item", str(it.id))) != null)
+	_image_links(item_links, "item", str(it.id), _has_picture(game.content.image_of("item", str(it.id))))
 	col.add_child(item_links)
 	var name := FsTheme.title(str(it.name).capitalize(), 24)
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2349,7 +2361,7 @@ func _open_map(key: String = "") -> void:
 	box.add_child(head)
 	var view := MapView.new()
 	view.data = data
-	view.background = _pack_image(str(data.image)) if str(data.image) != "" else null
+	view.background = _pack_image(str(data.image), true, true) if str(data.image) != "" else null
 	view.place_clicked.connect(func(id):
 		_close_overlay()
 		_on_map_place(id))
@@ -3397,7 +3409,7 @@ func _show_title() -> void:
 		add_child(title)
 		var b := db.branding()
 		title.set_branding(str(b.get("title", "")), str(b.get("subtitle", "")), _pack_image(str(b.get("logo", "")), false),
-			_pack_image(str(b.get("background", "")), false), str(b.get("about", "")),
+			_pack_image(str(b.get("background", "")), false, true), str(b.get("about", "")),
 			Array(b.get("menu icons", [])).map(func(id): return _pack_image(str(id), false)).filter(func(t): return t != null),
 			str(b.get("version", "")))
 		title.set_report_tip(_report_tip())
@@ -3974,6 +3986,7 @@ func _take_screenshot() -> void:
 					"menu": _open_pause()
 					"hunt": _open_hunt()
 					"debug": _open_debug()
+					"picture": _open_picture(scene_art.texture, scene_credit.text)
 					"content":
 						if new_game != null and is_instance_valid(new_game):
 							new_game.show_content()

@@ -1,0 +1,100 @@
+class_name PictureCache
+extends RefCounted
+## The content pictures the interface has shown lately.
+##
+## A picture is shrunk when it is loaded to what the largest screen can show, and
+## only the most recently shown pictures are kept, up to `budget` bytes, so a long
+## session does not gather every picture it ever showed at full size. A picture a
+## view still shows stays alive there after the cache lets it go.
+
+## The pixels a picture may fill: the largest screen (set by the interface).
+var box := Vector2i(1920, 1080)
+## The most the kept pictures may take together, in bytes.
+var budget: int = 256 * 1024 * 1024
+
+var _textures: Dictionary = {}  ## key -> Texture2D, the least recently shown first
+var _bytes: Dictionary = {}  ## key -> the picture's size in bytes
+var _total: int = 0
+
+
+## The picture in `path` as a texture (null if it cannot be read), kept under `key`.
+## It is shrunk to fit inside the box, or with `cover` just enough to still cover it
+## (a background that fills the window).
+func texture(key: String, path: String, cover: bool = false) -> Texture2D:
+	if cover:
+		key += "|cover"
+	if _textures.has(key):
+		var known: Texture2D = _textures[key]
+		_textures.erase(key)  # shown again: the last to go
+		_textures[key] = known
+		return known
+	if path == "" or not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		return null
+	shrink(img, box, cover)
+	var made: Texture2D = ImageTexture.create_from_image(img)
+	_textures[key] = made
+	_bytes[key] = img.get_data_size()
+	_total += img.get_data_size()
+	_trim(key)
+	return made
+
+
+## Forgets every picture (pictures were added, removed or switched).
+func clear() -> void:
+	_textures.clear()
+	_bytes.clear()
+	_total = 0
+
+
+## How many pictures are kept, and their size in bytes together.
+func count() -> int:
+	return _textures.size()
+
+
+func bytes() -> int:
+	return _total
+
+
+func has(key: String, cover: bool = false) -> bool:
+	return _textures.has(key + "|cover" if cover else key)
+
+
+## Shrinks a picture that is larger than the box needs, keeping its shape: to fit
+## inside the box, or with `cover` to the smallest size that covers it. Smaller
+## pictures are left alone.
+static func shrink(img: Image, within: Vector2i, cover: bool = false) -> void:
+	var width := img.get_width()
+	var height := img.get_height()
+	if width <= 0 or height <= 0 or within.x <= 0 or within.y <= 0 or img.is_compressed():
+		return
+	var across := float(within.x) / float(width)
+	var down := float(within.y) / float(height)
+	var scale := maxf(across, down) if cover else minf(across, down)
+	if scale >= 1.0:
+		return
+	var new_width := maxi(1, roundi(width * scale))
+	var new_height := maxi(1, roundi(height * scale))
+	# Halving averages the pixels, so a much larger picture stays smooth; the last
+	# step is then less than a halving.
+	while img.get_width() >= new_width * 2 and img.get_height() >= new_height * 2:
+		img.shrink_x2()
+	if img.get_width() != new_width or img.get_height() != new_height:
+		img.resize(new_width, new_height, Image.INTERPOLATE_BILINEAR)
+
+
+## Lets the least recently shown pictures go while the kept ones are over the
+## budget; the one just loaded stays.
+func _trim(keep: String) -> void:
+	if _total <= budget:
+		return
+	for key: String in _textures.keys():
+		if _total <= budget:
+			break
+		if key == keep:
+			continue
+		_total -= int(_bytes[key])
+		_textures.erase(key)
+		_bytes.erase(key)
