@@ -28,6 +28,7 @@ const MapView := preload("res://ui/map_view.gd")
 const CONTENT_PREFS := "user://content_settings.json"
 ## The player's own packs folder, where pictures added in play go (PlayerArt).
 const PLAYER_PACKS := "user://packs"
+const WEB_CONTENT := "/tmp/content.mage"  ## where a browser game keeps the content file it fetched
 ## Display preferences, kept outside saves.
 const PREFS := "user://preferences.cfg"
 const REPORT_LABEL := "Report a bug / Feedback"
@@ -150,6 +151,8 @@ func _ready() -> void:
 	if launch.build != "":
 		_build_content()
 		return
+	if OS.has_feature("web") and launch.content == "":
+		await _fetch_web_content()
 	var content_problem := _use_built_content()
 	if launch.data != "":
 		# A try-out keeps its saves and remembered settings away from the player's own.
@@ -210,12 +213,19 @@ func _load_with_loading_screen(folders: Array) -> void:
 	var screen := LoadingScreen.new()
 	add_child(screen)
 	screen.setup(sheet, int(info.get("frames", 1)))
-	var loader := Thread.new()
-	loader.start(db.load_folders.bind(folders))
-	while loader.is_alive():
-		screen.show_progress(db.progress())
+	if OS.has_feature("nothreads"):
+		# A browser page has one thread: the screen shows, then stands still while the packs load.
+		screen.show_progress({"step": "Loading packs", "pack": "", "done": 0, "total": 0})
 		await get_tree().process_frame
-	loader.wait_to_finish()
+		await get_tree().process_frame
+		db.load_folders(folders)
+	else:
+		var loader := Thread.new()
+		loader.start(db.load_folders.bind(folders))
+		while loader.is_alive():
+			screen.show_progress(db.progress())
+			await get_tree().process_frame
+		loader.wait_to_finish()
 	screen.queue_free()
 	_after_load("", false)
 
@@ -255,6 +265,35 @@ func _build_content() -> void:
 			file.store_string(JSON.stringify(result, "\t"))
 	print(GameBuilder.summary(result))
 	get_tree().quit(0 if result.ok else 1)
+
+
+## In a browser no file lies beside the program: the game fetches its
+## `content.mage` from where its page is, before anything else, and keeps it
+## in memory for this visit.
+func _fetch_web_content() -> void:
+	var page := str(JavaScriptBridge.eval("window.location.href.split('#')[0].split('?')[0]"))
+	var note := Label.new()
+	note.text = "Loading the game…"
+	note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	add_child(note)
+	var request := HTTPRequest.new()
+	add_child(request)
+	var done: Array = []
+	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		done.append(body if result == HTTPRequest.RESULT_SUCCESS and code == 200 else PackedByteArray()))
+	if request.request(page.left(page.rfind("/") + 1) + "content.mage") == OK:
+		while done.is_empty():
+			note.text = "Loading the game… %.1f MB" % (request.get_downloaded_bytes() / 1048576.0)
+			await get_tree().process_frame
+	# A page without a content file answers with something else, or nothing.
+	if not done.is_empty() and (done[0] as PackedByteArray).slice(0, 4).get_string_from_ascii() == MageFile.MAGIC:
+		var file := FileAccess.open(WEB_CONTENT, FileAccess.WRITE)
+		if file != null:
+			file.store_buffer(done[0])
+			file.close()
+			launch.content = WEB_CONTENT
+	request.queue_free()
+	note.queue_free()
 
 
 ## A built game's content file: the one named with `--content`, else a
@@ -1718,8 +1757,8 @@ func _on_map_place(id: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
+	if db == null or not (event is InputEventKey and event.pressed and not event.echo):
+		return  # no key does anything before the interface is built (a browser game fetches its content first)
 	var key: int = event.keycode
 	if overlay != null:
 		if key == KEY_ESCAPE:
