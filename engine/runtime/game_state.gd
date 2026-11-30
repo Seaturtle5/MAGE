@@ -33,6 +33,9 @@ var stamps: Dictionary = {}  ## "owner.name" -> turn (time values)
 var ending := ""
 var rng_state: Array = []
 var runner: Array = []  ## scene runner frames, when saved mid-scene
+## What the runner waited on when saved mid-scene (SceneRunner.save_waiting): the choices
+## offered and what was to play after the scene; empty when nothing waited.
+var waiting: Dictionary = {}
 var combat: Dictionary = {}
 var settings: Dictionary = {}
 var encountered: Array = []  ## creature ids the player has fought, in order met
@@ -45,7 +48,7 @@ var collections: Dictionary = {}
 
 
 func to_dict() -> Dictionary:
-	return {
+	var out := {
 		"values": values, "turn": turn, "location": location, "known": known, "visited": visited, "inventory": inventory,
 		"equipped": equipped, "wielded": wielded, "ground": ground,
 		"feats": feats, "traits": traits, "char_location": char_location, "residence": residence,
@@ -55,6 +58,9 @@ func to_dict() -> Dictionary:
 		"actions": actions, "action_pending": action_pending, "scheduled": scheduled, "encountered": encountered,
 		"exits": exits, "storage": storage, "collections": collections,
 	}
+	if not waiting.is_empty():
+		out["waiting"] = waiting
+	return out
 
 
 static func from_dict(d: Dictionary) -> GameState:
@@ -97,6 +103,8 @@ static func from_dict(d: Dictionary) -> GameState:
 	s.ending = d.get("ending", "")
 	s.rng_state = d.get("rng", []).map(func(n): return int(n))
 	s.runner = d.get("runner", [])
+	var waited: Variant = d.get("waiting", {})
+	s.waiting = _whole(waited) if waited is Dictionary else {}
 	s.combat = _whole(d.get("combat", {}))  # nested per-fight numbers included
 	s.settings = d.get("settings", {})
 	s.encountered = d.get("encountered", [])

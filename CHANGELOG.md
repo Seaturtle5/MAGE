@@ -14,6 +14,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 **Fixed**
 - A scene that a rest's or a fast travel's turn starts and that waits for the player (a birth asking for the child's name, a choice) no longer loses its text box or choices under the rest's last line or the trip, which left the game stuck; rest and fast travel now play as steps in the original's order (the turn, then the rest of the rest or the trip).
 - Pack pictures load from their own path, also from packs inside the game (`res://packs`), as in an Android build where no folder lies beside the program.
+- A bug report's save made while choices wait offers the same choices again when loaded, with the page's title and text, instead of a Continue that went on past the question.
 - Pictures no longer stay in memory at full size for the whole session: each is shrunk when loaded to what the screen can show, and only the most recently shown are kept (a 3000 x 4000 picture took 48 MB, now about 4 MB on a 1080p screen).
 
 ## 1.0.3 (2026-11-28)

@@ -16,6 +16,16 @@ var game  # Game (untyped to avoid a cyclic class reference)
 var frames: Array = []
 var status := "idle"
 var pending: Array = []  ## for "choice": [{"to": pc} or {"menu": index} or {"leave": true}]
+## The choices last offered, as shown (the "choices" output event), so that a save made
+## while they wait can offer them again after loading.
+var asked: Dictionary = {}
+## What the page says since the player's last input (output events of PAGE_EVENTS), and
+## the title of what is playing: saved with waiting choices, so the question reads as
+## it did when it is offered again.
+var page: Array = []
+var titled: Dictionary = {}
+const PAGE_EVENTS := ["paragraph", "notice", "roll", "image"]
+const PAGE_KEPT := 200
 var _dispatching_action := false
 
 
@@ -726,6 +736,7 @@ func run() -> void:
 		run()
 		return
 	status = "idle"
+	titled = {}
 	game.emit({"type": "scene_end"})
 	show_location()
 
@@ -1057,6 +1068,7 @@ func enter_text(text: String) -> bool:
 	if status != "input" or frames.is_empty() or frames[-1].kind != "ask":
 		return false
 	game.feedback.note("type an answer")  # never what was typed: it may be the player's name
+	page.clear()
 	var f: Dictionary = frames[-1]
 	var clean := text.strip_edges().replace("\n", " ").replace("[", "(").replace("]", ")")
 	if f.get("number", false):
@@ -1214,6 +1226,7 @@ func choose(index: int) -> bool:
 	if status != "choice" or index < 0 or index >= pending.size() or not pending[index].enabled:
 		return false
 	game.feedback.note_choice(index)
+	page.clear()
 	var p: Dictionary = pending[index]
 	pending = []
 	var f: Dictionary = frames[-1]
@@ -1274,6 +1287,7 @@ func proceed() -> bool:
 	if status != "continue":
 		return false
 	game.feedback.note("continue")
+	page.clear()
 	run()
 	return true
 
@@ -1281,6 +1295,7 @@ func proceed() -> bool:
 func combat_action(action: String) -> bool:
 	if status == "combat":
 		game.feedback.note("fight: " + action)
+		page.clear()
 	if status == "combat" and action.begins_with("use "):
 		return _combat_item(action.substr(4))
 	if status == "combat" and action.begins_with("do "):
@@ -1573,6 +1588,7 @@ func act(action: String, arg: String = "") -> bool:
 	_dispatching_action = false
 	if accepted:
 		game.feedback.note(FeedbackReport.describe_action(action, arg))
+		page.clear()
 	# A failed in-world attempt also advances Inform's command-turn timers.
 	# Simple actions don't enter run(); scene actions finish there instead.
 	if game.state.action_pending and status == "idle" and _queue_scheduled_scenes():
@@ -2465,3 +2481,52 @@ func load_frames(saved: Array) -> void:
 	if not game.state.combat.is_empty() and game.state.combat.get("result", "") == "" \
 			and (frames.is_empty() or frames[-1].kind != "fight_page"):
 		status = "combat"
+
+
+## What waits on the player besides the frames, for a save made mid-scene (a bug
+## report's save can be made at any moment): the choices offered, with what each
+## leads to, and the programs that were to play when the scene ends.
+func save_waiting() -> Dictionary:
+	var out := {}
+	if status == "choice" and not pending.is_empty() and Array(asked.get("options", [])).size() == pending.size():
+		out["pending"] = pending.duplicate(true)
+		out["choices"] = asked.duplicate(true)
+		out["page"] = page.duplicate(true)
+		if not titled.is_empty():
+			out["title"] = titled.duplicate(true)
+	if not _deferred.is_empty():
+		out["deferred"] = _deferred.duplicate(true)
+	return out
+
+
+## After load_frames: the saved choices are offered again, so the player answers the
+## question instead of the scene going on past it. A save without them (an older
+## one) goes on with Continue as before.
+func load_waiting(saved: Dictionary) -> void:
+	pending = []
+	asked = {}
+	page = []
+	titled = {}
+	_deferred.clear()
+	if frames.is_empty():
+		return
+	for entry: Variant in saved.get("deferred", []):
+		if entry is Array and entry.size() == 2 and entry[0] is String and entry[1] is Dictionary:
+			_deferred.append([entry[0], entry[1]])
+	var options: Variant = saved.get("pending")
+	var event: Variant = saved.get("choices")
+	if status != "continue" or not options is Array or not event is Dictionary or options.is_empty():
+		return
+	if not event.get("options") is Array or event.options.size() != options.size() \
+			or not options.all(func(o: Variant) -> bool: return o is Dictionary and o.has("enabled")):
+		return
+	# The page as it read: its title, what was said since the last input, then the choices.
+	var title: Variant = saved.get("title")
+	if title is Dictionary and title.get("type") == "title" and title.get("text") is String:
+		game.emit(title.duplicate(true))
+	for shown: Variant in saved.get("page", []):
+		if shown is Dictionary and shown.get("type") in PAGE_EVENTS:
+			game.emit(shown.duplicate(true))
+	pending = options.duplicate(true)
+	status = "choice"
+	game.emit(event.duplicate(true))

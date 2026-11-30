@@ -66,9 +66,14 @@ func dispose() -> void:
 func emit(event: Dictionary) -> void:
 	match event.get("type"):
 		"title":
+			if runner != null:
+				runner.titled = event
+				runner.page.clear()  # a title starts a page
 			feedback.scene_title = str(event.get("text", ""))
 			feedback.note_text(feedback.scene_title)
 		"choices":
+			if runner != null:
+				runner.asked = event
 			feedback.choice_labels = Array(event.get("options", [])).map(func(o): return str(o.get("text", "")) if o is Dictionary else str(o))
 		"notice":
 			feedback.note_text(str(event.get("text", "")))
@@ -79,6 +84,10 @@ func emit(event: Dictionary) -> void:
 		if joins:
 			output[-1].spans = TextTemplate.join(output[-1].spans, event.spans)
 			return
+	if runner != null and event.get("type") in SceneRunner.PAGE_EVENTS:
+		runner.page.append(event)
+		if runner.page.size() > SceneRunner.PAGE_KEPT:
+			runner.page.pop_front()
 	output.append(event)
 
 
@@ -2732,6 +2741,7 @@ func save_dict() -> Dictionary:
 	state.settings = settings.duplicate(true)
 	state.rng_state = rng.get_state()
 	state.runner = runner.save_frames()
+	state.waiting = runner.save_waiting()
 	var pack_versions := {}
 	for p in content.packs:
 		pack_versions[p.id] = content.field_value(p.id, "version", "0")
@@ -2779,5 +2789,6 @@ func load_dict(d: Dictionary) -> bool:
 	if state.rng_state.size() == 4:
 		rng.set_state(state.rng_state)
 	runner.load_frames(state.runner)
+	runner.load_waiting(state.waiting)
 	feedback.note("load a saved game")
 	return true
