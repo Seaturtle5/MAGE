@@ -5,7 +5,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 ## Next version (not built yet)
 
 **New**
-- Test runs: an `effect LINE` step in scenarios, and `answer TEXT` in screenshot steps for a typed answer.
+- Test runs: an `effect LINE` step in scenarios, and `answer TEXT` in screenshot steps for a typed answer; `load ID` in screenshot steps loads a save from the run's save folder (a bug report's save, say).
 - The game needs about a third of the memory with many packs: a definition's raw lines go once its pack is read, scene scripts and script fields are kept as compact lines and parsed when first played, and the content check lets checked scripts go as it goes (all 59 Flexible Survival packs: 2.4 GB at most, now 0.75 GB). Loading takes a few seconds longer.
 
 **Fixed**

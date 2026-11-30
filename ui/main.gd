@@ -3836,6 +3836,9 @@ func _take_screenshot() -> void:
 			"quicksave":
 				await RenderingServer.frame_post_draw
 				_quicksave()
+			"load":
+				# "load ID": loads a save from the screenshot run's save folder (a report's save, say).
+				_load_save(arg)
 			"title":
 				_show_title()
 			"step":
