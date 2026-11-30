@@ -171,7 +171,7 @@ Options go after `--`:
 | `--seed N` | Fix the random seed |
 | `--content FILE` | Play this built content file instead of the `content.mage` next to the program |
 | `--build FILE` | Do not play: build the packs of the `--packs` folders into this content file, then quit |
-| `--build-report FILE` | With `--build`: write the result there as JSON (`ok`, `errors` with file, line and message, `packs`, `files`, `bytes`, `game`, `version`) |
+| `--build-report FILE` | With `--build`: write the result there as JSON (`ok`, `errors` with file, line and message, `packs`, `files`, `bytes`, `game`, `id`, `version`) |
 
 `--only-packs` with `--data` tries out a pack without touching the player's saves, settings or own packs.
 

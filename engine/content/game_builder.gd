@@ -7,13 +7,13 @@ extends RefCounted
 ## The result is what a tool shows its user:
 ##   {"ok", "out", "errors": [{"path", "line", "message"}], "warnings": how many,
 ##    "packs": how many, "files": how many, "bytes": the file's size,
-##    "game": the game's name, "version": its version}
+##    "game": the game's name, "id": the game pack's ID, "version": its version}
 
 const PICTURES := ["png", "jpg", "jpeg", "webp"]
 
 
 static func build(folders: Array, out_path: String) -> Dictionary:
-	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "version": ""}
+	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "id": "", "version": ""}
 	if folders.is_empty():
 		result.errors.append({"path": "", "line": 0, "message": "No packs were named to build from."})
 		return result
@@ -47,8 +47,9 @@ static func build(folders: Array, out_path: String) -> Dictionary:
 			writer.add(str(p.id).path_join(file.trim_prefix(str(p.path)).trim_prefix("/")), data, file.get_extension().to_lower() not in PICTURES)
 			result.files += 1
 	# The game pack is the one with a title; a game without one goes by its last pack.
+	result.id = str(brand.get("pack", ids[-1]))
 	var info := {"engine": MageFile.engine(), "checked": true, "asked": db.asked.keys(), "packs": ids,
-		"game": {"id": str(brand.get("pack", ids[-1])), "name": result.game, "version": result.version}}
+		"game": {"id": result.id, "name": result.game, "version": result.version}}
 	if not writer.finish(info):
 		DirAccess.remove_absolute(part)
 		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
