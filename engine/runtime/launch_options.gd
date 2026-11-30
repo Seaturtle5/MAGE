@@ -17,8 +17,15 @@ extends RefCounted
 ##                     a number, yes or no, or words
 ##   --debug [N]       debug mode: `game.debug` reads N (1 when no number
 ##                     follows) instead of 0, for content's debug lines
+##   --content FILE    play this built content file (a `content.mage`)
+##                     instead of the one beside the program
+##   --build FILE      do not play: build the packs of the --packs folders
+##                     into this content file (GameBuilder), then quit
+##   --build-report FILE  write the build's result there as JSON, for the
+##                     tool that asked for the build
 ##
-## Together they let a pack be tried without touching the player's saves.
+## Together they let a pack be tried without touching the player's saves,
+## and let a tool build a game with the engine alone.
 
 var seed := 0
 var packs: Array = []
@@ -29,6 +36,9 @@ var start := ""
 var play := ""
 var values: Dictionary = {}
 var debug := 0
+var content := ""
+var build := ""
+var build_report := ""
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -50,6 +60,12 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 				options.packs.append(value)
 			"--data":
 				options.data = value
+			"--content":
+				options.content = value
+			"--build":
+				options.build = value
+			"--build-report":
+				options.build_report = value
 			"--scenario":
 				options.scenario = value
 			"--start":

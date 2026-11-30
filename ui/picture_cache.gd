@@ -28,9 +28,9 @@ func texture(key: String, path: String, cover: bool = false) -> Texture2D:
 		_textures.erase(key)  # shown again: the last to go
 		_textures[key] = known
 		return known
-	if path == "" or not FileAccess.file_exists(path):
+	if path == "" or not ContentFiles.file_exists(path):
 		return null
-	var img := Image.load_from_file(path)
+	var img := ContentFiles.image(path)
 	if img == null or img.is_empty():
 		return null
 	shrink(img, box, cover)

@@ -147,6 +147,10 @@ func _ready() -> void:
 		pictures.box = screen
 	var args := OS.get_cmdline_user_args()
 	launch = LaunchOptions.parse(args)
+	if launch.build != "":
+		_build_content()
+		return
+	var content_problem := _use_built_content()
 	if launch.data != "":
 		# A try-out keeps its saves and remembered settings away from the player's own.
 		store = SaveStore.new(launch.data_path("user://saves"))
@@ -179,9 +183,15 @@ func _ready() -> void:
 	theme = FsTheme.build()
 	_build()
 	db = ContentDB.new()
+	if content_problem != "":
+		db.error(_content_file(), 0, content_problem)
+		_show_errors(db.errors())
+		return
 	var usual := _content_folders([])
 	usual[-1] = player_packs_path
 	var folders: Array = ["res://tests/packs"] if test_content else launch.content_folders(usual)
+	if ContentFiles.built() != null and not test_content:
+		folders.push_front(ContentFiles.ROOT)  # a built game's packs, before any pack lying beside it
 	if shot_path == "" and not launch.starts_game() and not test_content:
 		_load_with_loading_screen(folders)  # a player starting the game: show something while the packs load
 		return
@@ -214,6 +224,9 @@ func _after_load(start: String, test_content: bool) -> void:
 	if not db.errors().is_empty():
 		_show_errors(db.errors())
 		return
+	var title := str(db.branding().get("title", ""))
+	if title != "":
+		get_window().title = title  # the game's name, not the engine's
 	report_button.tooltip_text = _report_tip()
 	if shot_path == "":
 		_load_art_prefs()
@@ -230,6 +243,49 @@ func _after_load(start: String, test_content: bool) -> void:
 			_show_start_notice()  # every start; screenshots show it only when asked ("open notice")
 	if shot_path != "":
 		_take_screenshot.call_deferred()
+
+
+## A tool asked for a game's content file instead of a game (`--build FILE`):
+## builds it from the --packs folders, says how it went and quits.
+func _build_content() -> void:
+	var result := GameBuilder.build(launch.packs, launch.build)
+	if launch.build_report != "":
+		var file := FileAccess.open(launch.build_report, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify(result, "\t"))
+	print(GameBuilder.summary(result))
+	get_tree().quit(0 if result.ok else 1)
+
+
+## A built game's content file: the one named with `--content`, else a
+## `content.mage` beside the program ("" when there is none). A try-out of
+## packs alone (`--only-packs`) uses none unless it names one.
+func _content_file() -> String:
+	if launch.content != "":
+		return launch.content
+	if OS.has_feature("editor") or launch.only_packs:
+		return ""
+	var beside := OS.get_executable_path().get_base_dir()
+	# A macOS app keeps it inside the bundle, where its packs would be.
+	var file := beside.path_join("../Resources/content.mage").simplify_path() if OS.get_name() == "macOS" else beside.path_join("content.mage")
+	return file if FileAccess.file_exists(file) else ""
+
+
+## Takes the built content into use, when the game has one. A built game keeps
+## its saves and settings in a folder of its own, so two games made with the
+## same engine never share them. Returns why the file cannot be read, or nothing.
+func _use_built_content() -> String:
+	var file := _content_file()
+	if file == "":
+		return ""
+	var problem := ContentFiles.use(file)
+	if problem != "":
+		return problem
+	var game: Dictionary = ContentFiles.built().info.get("game", {})
+	var id := str(game.get("id", "")).validate_filename()
+	if launch.data == "" and id != "":
+		launch.data = "user://games".path_join(id)
+	return ""
 
 
 ## Where content packs are looked for: folders given with `--packs DIR`,

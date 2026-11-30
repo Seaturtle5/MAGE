@@ -14,6 +14,7 @@ Packs can be written by hand in a text editor, or made with [MAGE:EDITOR](https:
 - [What the engine handles](#what-the-engine-handles)
 - [Content packs](#content-packs)
 - [Running it](#running-it)
+- [Building a game](#building-a-game)
 - [Layout](#layout)
 - [License](#license)
 
@@ -135,6 +136,7 @@ The engine looks for packs in these places:
 - a `packs/` folder next to the game's program
 - the player's own data folder (`user://packs`)
 - any folder given with `--packs`
+- a built game's content file, `content.mage`, next to the game's program (see [Building a game](#building-a-game))
 
 One small example game comes with the engine: `packs/example-adventure` (*The Quiet Woods*). It shows the content format at work in small, commented pieces: two starts, places with a locked door, a dangerous door into a wilder zone and fast travel, a character with body and relationship values, talk and actions menus and a quest, a shop that buys, sells and trades, items of every kind, creatures with variants, special attacks, scripted fights, loot and a transformation, exploration, arrival, travel and scavenging events, a captivity, a meter with conditions and a hook, the top bar, content settings, and endings with an epilogue. Its [README](packs/example-adventure/README.md) maps each feature to its file, and `template.fsc` holds the common definitions with their fields, ready to copy. To start your own game, copy the folder, rename it and change the pack's ID in `pack.fsc`.
 
@@ -167,14 +169,40 @@ Options go after `--`:
 | `--set PATH=VALUE` | Set a value before the story plays (can be repeated): a number, `yes` or `no`, or words |
 | `--debug [N]` | Debug mode: `game.debug` reads N (1 when no number follows) instead of 0, so content can show its debug lines (`if game.debug:`); not saved |
 | `--seed N` | Fix the random seed |
+| `--content FILE` | Play this built content file instead of the `content.mage` next to the program |
+| `--build FILE` | Do not play: build the packs of the `--packs` folders into this content file, then quit |
+| `--build-report FILE` | With `--build`: write the result there as JSON (`ok`, `errors` with file, line and message, `packs`, `files`, `bytes`, `game`, `version`) |
 
 `--only-packs` with `--data` tries out a pack without touching the player's saves, settings or own packs.
+
+## Building a game
+
+A finished game is the engine's program and one content file beside it:
+
+```
+My Game/
+    My Game.exe        the engine's program, under the game's name
+    content.mage       every pack of the game
+```
+
+The engine makes the content file itself, so no Godot is needed to build a game: the program from a MAGE release is enough.
+
+```
+MAGE.exe --headless -- --build "My Game/content.mage" --packs packs
+```
+
+Then copy the engine's program into the folder and give it the game's name.
+
+- `content.mage` holds the packs' `.fsc` files and the pictures in their `images` folders, compressed and encrypted. Players cannot open, read or change it with ordinary tools. It is not a vault: the game has to read it, so someone who studies the engine can.
+- The packs are checked as the game checks them, and a game with errors is not built: the problems are listed with file and line.
+- A built game skips the content check when it starts, because the build did it. Packs lying beside it (in `packs/` next to the program, or the player's own) still load and are checked. A content file built by another version of the engine is checked again in full.
+- A built game keeps its saves and settings in a folder of its own inside the engine's data folder (`games/<the game pack's ID>`), so two games made with the engine do not share them.
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `engine/content/` | Pack loading, the `.fsc` parser and the validator |
+| `engine/content/` | Pack loading, the `.fsc` parser, the validator, and the built content file (`MageFile`, `GameBuilder`) |
 | `engine/runtime/` | Game state, the scene runner, conditions, effects, text and the game systems |
 | `engine/save/` | Save slots |
 | `ui/` | The interface: screens, map, theme, fonts and icons |

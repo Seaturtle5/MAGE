@@ -1,0 +1,96 @@
+class_name GameBuilder
+extends RefCounted
+## Builds a game's content file (`content.mage`, see MageFile) from pack
+## folders: reads and checks the packs as the game does, and packs their text
+## and pictures when nothing is wrong. A game with errors is not built.
+##
+## The result is what a tool shows its user:
+##   {"ok", "out", "errors": [{"path", "line", "message"}], "warnings": how many,
+##    "packs": how many, "files": how many, "bytes": the file's size,
+##    "game": the game's name, "version": its version}
+
+const PICTURES := ["png", "jpg", "jpeg", "webp"]
+
+
+static func build(folders: Array, out_path: String) -> Dictionary:
+	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "version": ""}
+	if folders.is_empty():
+		result.errors.append({"path": "", "line": 0, "message": "No packs were named to build from."})
+		return result
+	var db := ContentDB.new()
+	db.load_folders(folders)
+	for d: Dictionary in db.diagnostics:
+		if d.severity == "error":
+			result.errors.append({"path": d.path, "line": d.line, "message": d.message})
+	result.warnings = db.diagnostics.size() - result.errors.size()
+	result.packs = db.packs.size()
+	if db.packs.is_empty():
+		result.errors.append({"path": "", "line": 0, "message": "No pack was found in %s." % ", ".join(folders)})
+	if not result.errors.is_empty():
+		return result
+	var brand := db.branding()
+	result.game = str(brand.get("title", ""))
+	result.version = str(brand.get("version", ""))
+	var writer := MageFile.Writer.new()
+	# Written beside its place and moved there when whole, so a build that stops halfway leaves no half file.
+	var part := out_path + ".part"
+	DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())
+	if not writer.start(part):
+		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
+		return result
+	var ids: Array = []
+	for p: Dictionary in db.packs:
+		ids.append(p.id)
+		for file: String in pack_files(str(p.path)):
+			var data := ContentFiles.bytes(file)
+			# Text shrinks to a quarter; pictures are packed already.
+			writer.add(str(p.id).path_join(file.trim_prefix(str(p.path)).trim_prefix("/")), data, file.get_extension().to_lower() not in PICTURES)
+			result.files += 1
+	# The game pack is the one with a title; a game without one goes by its last pack.
+	var info := {"engine": MageFile.engine(), "checked": true, "asked": db.asked.keys(), "packs": ids,
+		"game": {"id": str(brand.get("pack", ids[-1])), "name": result.game, "version": result.version}}
+	if not writer.finish(info):
+		DirAccess.remove_absolute(part)
+		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
+		return result
+	if FileAccess.file_exists(out_path):
+		DirAccess.remove_absolute(out_path)
+	if DirAccess.rename_absolute(part, out_path) != OK:
+		result.errors.append({"path": out_path, "line": 0, "message": "The content file could not be put in its place: %s" % out_path})
+		return result
+	result.bytes = writer.size
+	result.ok = true
+	return result
+
+
+## The files of a pack the game reads: its .fsc files, and the pictures in `images`.
+static func pack_files(pack_path: String) -> Array:
+	var out: Array = []
+	_fsc_files(pack_path, out)
+	var images := pack_path.path_join("images")
+	for f: String in ContentFiles.files_in(images):
+		if f.get_extension().to_lower() in PICTURES:
+			out.append(images.path_join(f))
+	out.sort()
+	return out
+
+
+static func _fsc_files(path: String, out: Array) -> void:
+	for f: String in ContentFiles.files_in(path):
+		if f.ends_with(".fsc"):
+			out.append(path.path_join(f))
+	for sub: String in ContentFiles.dirs_in(path):
+		if not sub.begins_with("."):
+			_fsc_files(path.path_join(sub), out)
+
+
+## The result as lines for a terminal.
+static func summary(result: Dictionary) -> String:
+	var lines: PackedStringArray = []
+	for e: Dictionary in result.errors:
+		lines.append("%s:%d  %s" % [e.path, e.line, e.message] if str(e.path) != "" else str(e.message))
+	if result.ok:
+		lines.append("Built %s: %d packs, %d files, %.1f MB." % [result.out, result.packs, result.files, result.bytes / 1048576.0])
+	else:
+		lines.append("Not built: %d problem%s." % [result.errors.size(), "" if result.errors.size() == 1 else "s"])
+	return "\n".join(lines)

@@ -170,10 +170,7 @@ func _ids(type: String) -> Array:
 
 func _collect_images() -> void:
 	for p in db.packs:
-		var dir := DirAccess.open(str(p.path).path_join("images"))
-		if dir == null:
-			continue
-		for f in dir.get_files():
+		for f: String in ContentFiles.files_in(str(p.path).path_join("images")):
 			if f.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
 				_images[f.get_basename()] = true
 

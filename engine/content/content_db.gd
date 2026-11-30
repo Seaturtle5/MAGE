@@ -238,6 +238,9 @@ var art_off: Array = []
 ## content is checked: "owner.name" -> true. A bug report never shares them.
 var asked: Dictionary = {}
 var _folder_of: Dictionary = {}  ## pack path -> index of the folder it was found in
+## What load_folders checked: "everything", or for a built game's content
+## "nothing" or "added" (only the packs lying beside it).
+var checked := ""
 ## event -> {outcome: resolution number} (`outcomes: fed = 1`, or an outcome named outcome_N)
 var outcome_numbers: Dictionary = {}
 ## For a tool that keeps the parsed definitions for itself (an editor): set
@@ -410,17 +413,16 @@ func load_folders(folders: Array) -> void:
 	_form_tags.clear()
 	var found := {}  ## pack id -> {"path", "requires"}
 	for folder in folders:
-		var dir := DirAccess.open(folder)
-		if dir == null:
+		if not ContentFiles.dir_exists(folder):
 			continue
 		# A folder of packs, or one pack's own folder (it holds a pack.fsc).
-		var single := FileAccess.file_exists(str(folder).path_join("pack.fsc"))
-		var subs := [""] if single else Array(dir.get_directories())
+		var single := ContentFiles.file_exists(str(folder).path_join("pack.fsc"))
+		var subs := [""] if single else ContentFiles.dirs_in(folder)
 		subs.sort()
 		for sub in subs:
 			var pack_path: String = str(folder).path_join(sub) if not single else str(folder).trim_suffix("/")
 			var manifest := pack_path.path_join("pack.fsc")
-			if not FileAccess.file_exists(manifest):
+			if not ContentFiles.file_exists(manifest):
 				continue
 			var info := _manifest(manifest)
 			var id: String = info.get("id", sub)
@@ -437,17 +439,41 @@ func load_folders(folders: Array) -> void:
 		_drop_source_lines(_parse_results.slice(first))
 	_set_progress("Linking content", "", order.size(), order.size())
 	_finish()
-	_set_progress("Checking content", "", order.size(), order.size())
-	Validator.run(self, [], true)
+	var added: Array = []  # packs on the disk, beside a built game's content
+	var built := 0
+	for id: String in order:
+		if ContentFiles.is_built(found[id].path):
+			built += 1
+		else:
+			added.append(found[id].path)
+	if built > 0 and checked_when_built():
+		# A built game was checked when it was built (GameBuilder): only packs added beside it are checked now.
+		for path: String in ContentFiles.built().info.get("asked", []):
+			asked[path] = true
+		checked = "nothing" if added.is_empty() else "added"
+		if not added.is_empty():
+			_set_progress("Checking content", "", order.size(), order.size())
+			Validator.run(self, added, true)
+	else:
+		checked = "everything"
+		_set_progress("Checking content", "", order.size(), order.size())
+		Validator.run(self, [], true)
 	# Play needs only the scripts it reaches, compiled again when first played.
 	_programs.clear()
 	forget_compiled()
 	_set_progress("Done", "", order.size(), order.size())
 
 
+## Whether the content file in use was checked by this very engine when it was
+## built. Another engine version checks it again: its rules may differ.
+static func checked_when_built() -> bool:
+	var file := ContentFiles.built()
+	return file != null and bool(file.info.get("checked", false)) and str(file.info.get("engine", "")) == MageFile.engine()
+
+
 ## The pack ID and requirements from a pack.fsc, read before loading.
 func _manifest(path: String) -> Dictionary:
-	var r := FscParser.parse(FileAccess.get_file_as_string(path), path)
+	var r := FscParser.parse(ContentFiles.text(path), path)
 	for d in r.definitions:
 		if d.type == "pack":
 			return {"id": d.id, "requires": _list(d, "requires"), "name": str(d.fields["name"].value) if d.fields.has("name") else d.id}
@@ -528,24 +554,23 @@ static func long_text(f: FscParser.Field) -> String:
 static func peek_loading(folders: Array) -> Dictionary:
 	var out := {}
 	for folder in folders:
-		var dir := DirAccess.open(folder)
-		if dir == null:
+		if not ContentFiles.dir_exists(folder):
 			continue
-		var subs := Array(dir.get_directories())
+		var subs := ContentFiles.dirs_in(folder)
 		subs.sort()
 		for sub in subs:
 			var pack_path: String = folder.path_join(sub)
 			var manifest := pack_path.path_join("pack.fsc")
-			if not FileAccess.file_exists(manifest):
+			if not ContentFiles.file_exists(manifest):
 				continue
-			for d in FscParser.parse(FileAccess.get_file_as_string(manifest), manifest).definitions:
+			for d in FscParser.parse(ContentFiles.text(manifest), manifest).definitions:
 				if d.type != "pack" or not d.fields.has("title") or not d.fields.has("loading"):
 					continue
 				var sheets: Array = []
 				for id in str(d.fields["loading"].value).split(",", false):
 					for ext in ["png", "webp", "jpg", "jpeg"]:
 						var path := pack_path.path_join("images/%s.%s" % [id.strip_edges(), ext])
-						if FileAccess.file_exists(path):
+						if ContentFiles.file_exists(path):
 							sheets.append(path)
 							break
 				if not sheets.is_empty():
@@ -584,7 +609,7 @@ func load_pack(pack_path: String) -> void:
 	_collect_files(pack_path, files)
 	files.sort()
 	for f in files:
-		var text := FileAccess.get_file_as_string(f)
+		var text := ContentFiles.text(f)
 		_check_unconverted(text, f)
 		var r := FscParser.parse(text, f)
 		if "exit of" in text:
@@ -609,13 +634,12 @@ func _check_unconverted(text: String, path: String) -> void:
 
 
 func _collect_files(path: String, out: Array) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
+	if not ContentFiles.dir_exists(path):
 		return
-	for f in dir.get_files():
+	for f in ContentFiles.files_in(path):
 		if f.ends_with(".fsc"):
 			out.append(path.path_join(f))
-	for sub in dir.get_directories():
+	for sub in ContentFiles.dirs_in(path):
 		if not sub.begins_with("."):
 			_collect_files(path.path_join(sub), out)
 
@@ -1239,7 +1263,7 @@ func image_file(image_id: String) -> String:
 			continue
 		for ext in ["png", "jpg", "jpeg", "webp"]:
 			var path: String = str(p.path).path_join("images/%s.%s" % [image_id, ext])
-			if not FileAccess.file_exists(path):
+			if not ContentFiles.file_exists(path):
 				continue
 			var r := int(p.get("folder", 0)) * 100000 + i
 			if mode == "replaces" and r >= rank:
@@ -1279,7 +1303,7 @@ func reload_art_pack(pack_path: String) -> void:
 	var pack := {}
 	var defs: Array = []
 	for f in files:
-		var r := FscParser.parse(FileAccess.get_file_as_string(f), f)
+		var r := FscParser.parse(ContentFiles.text(f), f)
 		for d: FscParser.Definition in r.definitions:
 			if d.type == "pack":
 				var old := _pack(d.id)

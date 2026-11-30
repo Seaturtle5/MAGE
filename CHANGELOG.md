@@ -4,6 +4,13 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+**New**
+- Building a game: the engine packs a game's packs into one content file, `content.mage` (their text and pictures, compressed and encrypted, so players cannot open, read or change them with ordinary tools): `MAGE --headless -- --build FILE --packs DIR`, with `--build-report FILE` for the result as JSON. No Godot is needed. A game with errors is not built.
+- A program with a `content.mage` beside it plays that content (`--content FILE` names another); packs in the usual folders still load beside it.
+- A built game skips the content check at start, because the build did it (all 59 Flexible Survival packs: 33 seconds to 7). Packs lying beside it are still checked, and a content file built by another engine version is checked again in full.
+- A built game keeps its saves and settings in a folder of its own (`games/<the game pack's ID>` in the engine's data folder).
+- The window shows the game's title instead of the engine's name.
+
 ## 1.0.3.1 (2026-11-30)
 
 **New**
