@@ -1,5 +1,6 @@
 # Godot caches
 .godot/
 *.import.tmp
-# The GUT test add-on is installed locally (see tests/run_tests.sh)
+# The engine's own tests and the test add-on are kept locally, not in the repository
+tests/
 addons/gut/

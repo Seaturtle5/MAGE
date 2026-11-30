@@ -23,7 +23,7 @@ Things to try: meet Wren in the clearing and help her find her knife, trade at h
 The validator lists every problem with its file, line and a plain explanation. From the engine folder:
 
 ```
-godot --headless --path . --script res://tests/validate_packs.gd
+godot --headless --path . --script res://validate_packs.gd
 ```
 
 Add folders after `--` to check packs somewhere else. The game also refuses to start with errors and shows them instead.

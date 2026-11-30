@@ -14,7 +14,6 @@ Packs can be written by hand in a text editor, or made with [MAGE:EDITOR](https:
 - [What the engine handles](#what-the-engine-handles)
 - [Content packs](#content-packs)
 - [Running it](#running-it)
-- [Tests](#tests)
 - [Layout](#layout)
 - [License](#license)
 
@@ -117,7 +116,7 @@ requires: base-pack
 
 The pack that is the game also sets `title`, `subtitle`, `logo`, `background` and `about`, and may set a `start notice` (shown each time the game starts), a `feedback webhook` (a Discord webhook address that the Report a bug / Feedback button sends players' short reports to) and a `feedback receiver` (an address of your own that gets the whole report as JSON, with the state of the game and a save when the player allows it).
 
-Content files are meant to be read and written without programming. A short example from the test pack:
+Content files are meant to be read and written without programming. A short example:
 
 ```
 == menu mira.talk
@@ -142,10 +141,10 @@ One small example game comes with the engine: `packs/example-adventure` (*The Qu
 Check your packs with the validator, which lists every problem with its file and line:
 
 ```
-godot --headless --path . --script res://tests/validate_packs.gd
+godot --headless --path . --script res://validate_packs.gd
 ```
 
-Add folders after `--` to check packs elsewhere. A small test pack for the engine's own tests is in `tests/packs/test-core`.
+Add folders after `--` to check packs elsewhere.
 
 ## Running it
 
@@ -160,7 +159,6 @@ Options go after `--`:
 | Option | Effect |
 |---|---|
 | `--packs DIR` | Load packs from this folder, or the one pack whose folder this is (can be repeated) |
-| `--test-content` | Load the test pack from `tests/packs` |
 | `--only-packs` | Load packs from the `--packs` folders only |
 | `--data DIR` | Keep saves and remembered settings in this folder instead of the player's own |
 | `--scenario ID` | Skip the title screen and start this scenario |
@@ -172,23 +170,6 @@ Options go after `--`:
 
 `--only-packs` with `--data` tries out a pack without touching the player's saves, settings or own packs.
 
-## Tests
-
-The tests use [GUT](https://github.com/bitwes/Gut) 9.7.1, which is not included in this repository. Install it into `addons/gut`:
-
-```
-git clone --depth 1 --branch v9.7.1 https://github.com/bitwes/Gut.git /tmp/gut
-cp -r /tmp/gut/addons/gut addons/gut
-```
-
-Then run:
-
-```
-GODOT=/path/to/godot sh tests/run_tests.sh
-```
-
-The unit tests cover the parser, validator, conditions, effects, text, the scene runner and the game systems. A scenario test plays through the test pack and compares the output with a recorded transcript in `tests/scenarios`.
-
 ## Layout
 
 | Folder | Contents |
@@ -197,7 +178,6 @@ The unit tests cover the parser, validator, conditions, effects, text, the scene
 | `engine/runtime/` | Game state, the scene runner, conditions, effects, text and the game systems |
 | `engine/save/` | Save slots |
 | `ui/` | The interface: screens, map, theme, fonts and icons |
-| `tests/` | Unit tests, scenario tests and the test pack |
 | `packs/` | The example game; packs shipped with a build go here |
 
 The code in `engine/` does not use Godot's scene tree, so the rules can run headless and be tested on their own. The interface only draws what the engine reports and passes the player's input back.
