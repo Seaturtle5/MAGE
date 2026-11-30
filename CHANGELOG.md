@@ -10,6 +10,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A built game skips the content check at start, because the build did it (all 59 Flexible Survival packs: 33 seconds to 7). Packs lying beside it are still checked, and a content file built by another engine version is checked again in full.
 - A built game keeps its saves and settings in a folder of its own (`games/<the game pack's ID>` in the engine's data folder).
 - The window shows the game's title instead of the engine's name.
+- An Android app reads a `content.mage` that lies among the app's own files (`assets/content.mage` in the package).
 - A game in a browser: the engine built for the web fetches the `content.mage` that lies beside its page and plays it, and loads on the page's one thread. A game for the web is the engine's web files and its `content.mage`, on any web host.
 
 ## 1.0.3.1 (2026-11-30)

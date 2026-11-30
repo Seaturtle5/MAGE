@@ -29,6 +29,7 @@ const CONTENT_PREFS := "user://content_settings.json"
 ## The player's own packs folder, where pictures added in play go (PlayerArt).
 const PLAYER_PACKS := "user://packs"
 const WEB_CONTENT := "/tmp/content.mage"  ## where a browser game keeps the content file it fetched
+const INSIDE_CONTENT := "res://content.mage"  ## a content file inside the program itself (an Android app)
 ## Display preferences, kept outside saves.
 const PREFS := "user://preferences.cfg"
 const REPORT_LABEL := "Report a bug / Feedback"
@@ -297,8 +298,9 @@ func _fetch_web_content() -> void:
 
 
 ## A built game's content file: the one named with `--content`, else a
-## `content.mage` beside the program ("" when there is none). A try-out of
-## packs alone (`--only-packs`) uses none unless it names one.
+## `content.mage` beside the program, else one inside the program ("" when
+## there is none). A try-out of packs alone (`--only-packs`) uses none unless
+## it names one.
 func _content_file() -> String:
 	if launch.content != "":
 		return launch.content
@@ -307,7 +309,10 @@ func _content_file() -> String:
 	var beside := OS.get_executable_path().get_base_dir()
 	# A macOS app keeps it inside the bundle, where its packs would be.
 	var file := beside.path_join("../Resources/content.mage").simplify_path() if OS.get_name() == "macOS" else beside.path_join("content.mage")
-	return file if FileAccess.file_exists(file) else ""
+	if FileAccess.file_exists(file):
+		return file
+	# An Android app has no folder: its content file is among the app's own files.
+	return INSIDE_CONTENT if FileAccess.file_exists(INSIDE_CONTENT) else ""
 
 
 ## Takes the built content into use, when the game has one. A built game keeps

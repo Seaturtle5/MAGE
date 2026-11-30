@@ -200,6 +200,8 @@ Then copy the engine's program into the folder and give it the game's name.
 
 On macOS the content file lies inside the app, in `Contents/Resources`. The app's signature seals every file of the app, so a content file put in afterwards has to be added to the seal (the MAGE editor does this when it builds a game).
 
+On Android the content file lies among the app's own files (`assets/content.mage` in the package). A package with a file added must be signed again, with a key the game's maker keeps (the MAGE editor does both).
+
 For the web, the game is the engine's web files (`index.html` and the files beside it, a web export of this project) with the game's `content.mage` in the same folder. The page fetches the content file when it opens. It needs a web host: a browser does not run it from a folder. A browser keeps the whole content file in memory, so this suits games of ordinary size.
 
 ## Layout
