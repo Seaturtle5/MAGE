@@ -512,7 +512,10 @@ func _files_mark() -> String:
 func _checked_before(mark: String) -> bool:
 	if not FileAccess.file_exists(check_record):
 		return false
-	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(check_record))
+	var json := JSON.new()  # a record cut short by a crash is no record, and no reason to complain
+	if json.parse(FileAccess.get_file_as_string(check_record)) != OK:
+		return false
+	var read: Variant = json.data
 	if not read is Dictionary or str(read.get("mark", "")) != mark or not read.get("warnings") is Array:
 		return false
 	for d: Variant in read.warnings:

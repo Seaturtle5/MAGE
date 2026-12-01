@@ -265,12 +265,17 @@ func _after_load(start: String, test_content: bool) -> void:
 ## The game's own icon on its window (the game pack's `icon:`), in place of the engine's.
 func _use_game_icon() -> void:
 	var icon := str(db.branding().get("icon", ""))
-	if icon == "" or DisplayServer.get_name() == "headless":
-		return
+	if icon == "" or DisplayServer.get_name() == "headless" or not DisplayServer.has_feature(DisplayServer.FEATURE_ICON):
+		return  # no icon named, or a system whose windows have none (a phone)
 	var file := db.image_file(icon)
 	var image := ContentFiles.image(file) if file != "" else null
-	if image != null:
-		DisplayServer.set_icon(image)
+	if image == null:
+		return
+	# A window's icon is small: a large picture is brought down first.
+	var largest := maxi(image.get_width(), image.get_height())
+	if largest > 256:
+		image.resize(maxi(1, image.get_width() * 256 / largest), maxi(1, image.get_height() * 256 / largest), Image.INTERPOLATE_LANCZOS)
+	DisplayServer.set_icon(image)
 
 
 ## A tool asked for a game's content file instead of a game (`--build FILE`):
