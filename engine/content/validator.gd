@@ -2161,11 +2161,8 @@ func _need(id: String, type: String, line: int) -> void:
 func _check_path(path: String, line: int) -> void:
 	if not _reads.has(path):
 		_reads[path] = [_path, line]
-	if db.values.has(path) or path in ["game.turn", "game.debug", "game.scenario", "game.extended", "extend.turns", "rescue.turn", "places.known", "places.total", "picked.creature", "picked.feat", "gift.item", "gift.to", "hunt.name",
-			"smell.thing", "smell.kind", "notes.count", "date.year", "date.month", "date.day", "note.year", "note.month", "note.day", "note.number",
-			"infection.creature", "storage.item", "storage.item_name", "storage.count", "storage.kinds", "check.roll", "check.total",
-			"use.item", "use.used_up", "examined.damage", "part.word", "part.change"]:
-		return
+	if db.values.has(path) or GameValues.anywhere(path):
+		return  # declared by content, or kept by the game itself (the game, the date, the last check, a trade, the party ...)
 	if path in ItemSystem.VALUES or path in SexSystem.VIRGINITY_VALUES:
 		return  # the item or the virginity an item_rules or sex_rules text is about
 	for m in db.all_of("meter"):
@@ -2184,25 +2181,25 @@ func _check_path(path: String, line: int) -> void:
 		return
 	if parts[0] == "fight" and parts.size() == 2 and parts[1].is_valid_identifier():
 		return  # a fight's own scratch numbers
-	if path == "play.index" or path == "play.count":
+	if parts[0] == "play" and parts.size() == 2 and parts[1] in GameValues.PLAY:
 		return  # the repetition of `play X N times` running
 	if parts[0] == "worn" and parts.size() == 2:
 		if parts[1] not in ItemSystem.SLOTS:
 			_err(line, "'%s' is not a slot. Slots: %s." % [parts[1], ", ".join(ItemSystem.SLOTS)])
 		return  # 1 when the player wears something on that slot
 	if parts[0] == "enemy" and parts.size() == 2:
-		if not (Game.ENEMY_STATE.has(parts[1]) or parts[1] in CombatSystem.ENEMY_NUMBERS or parts[1] in ["scale", "libido", "form", "id", "infectious", "research_bypass"]):
-			_err(line, "Unknown enemy value '%s'. Known: %s." % [parts[1], ", ".join(Game.ENEMY_STATE.keys() + CombatSystem.ENEMY_NUMBERS + ["scale", "libido", "form", "id", "infectious", "research_bypass"])])
+		if not (Game.ENEMY_STATE.has(parts[1]) or parts[1] in CombatSystem.ENEMY_NUMBERS or parts[1] in GameValues.ENEMY_MORE):
+			_err(line, "Unknown enemy value '%s'. Known: %s." % [parts[1], ", ".join(Game.ENEMY_STATE.keys() + CombatSystem.ENEMY_NUMBERS + GameValues.ENEMY_MORE)])
 		return
 	if parts[0] == "player" and parts.size() == 3 and parts[2] == "strain_damage":
 		if parts[1] not in BodySystem.PARTS and not BodySystem.ALIASES.has(parts[1]):
 			_err(line, "'%s' is not a body part. Parts: %s." % [parts[1], ", ".join(BodySystem.PARTS)])
 		return
-	if parts[0] == "fights" and parts.size() == 2 and parts[1] in ["number", "won", "total"]:
+	if parts[0] == "fights" and parts.size() == 2 and parts[1] in GameValues.FIGHTS:
 		return  # fights in a row: the one now (from 1), how many were won, how many there are
-	if parts[0] == "change" and parts.size() == 2 and parts[1] in ["owner", "amount", "value"]:
+	if parts[0] == "change" and parts.size() == 2 and parts[1] in GameValues.CHANGE:
 		return  # a value's own change text ("when raised:"): whose value, by how much, now
-	if parts[0] == "sex" and parts.size() == 2 and parts[1] in ["taker", "giver", "act", "with"]:
+	if parts[0] == "sex" and parts.size() == 2 and parts[1] in GameValues.SEX:
 		return  # the last sex record (SexSystem), for `after sex` hooks
 	if db.has(parts[0], "character") and parts.size() == 2 and parts[1] in ["last_partner", "last_sex", "first_anal_partner",
 			"first_vaginal_partner", "first_oral_partner", "first_penile_partner"]:
@@ -2214,9 +2211,6 @@ func _check_path(path: String, line: int) -> void:
 	if parts[0] == "people" and parts.size() == 2:
 		if parts[1].replace("_", " ") not in _location_flags():
 			_err(line, "'%s' counts people at places flagged '%s', but no place has that flag." % [path, parts[1].replace("_", " ")])
-		return
-	if path in ["shop.item", "shop.item_name", "shop.price", "shop.given", "shop.given_name", "shop.bonus", "shop.keeper", "party.size", "party.limit", "party.tamed",
-			"offspring.with_you", "offspring.bunker", "offspring.roaming", "offspring.total"]:
 		return
 	if parts[0] == "companion" and parts.size() == 2 and (parts[1] in ["id", "name"] or CompanionSystem.DEFAULTS.has(parts[1])):
 		return  # the companion a companion rule or text is about

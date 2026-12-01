@@ -16,6 +16,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - `--check-only DIR` checks only that pack's scripts as the game loads, for a tool that has checked the other packs itself and tries one pack again and again.
 - `--build-progress FILE` with `--build`: the engine keeps writing there how far the build has come, so a tool can show it.
 - The game pack's `icon:` (a picture's ID) is the icon of the game's window, in place of the engine's.
+- The values the game keeps by itself (`game.turn`, `check.roll`, `enemy.hp`, `here.first_visit` and the rest) are in one list, `GameValues`, grouped by when they mean something: the content check reads it, and a tool can offer them to choose from.
 - `--trace FILE` keeps writing which passages the stories play (story, file, line and how the text begins), so a tool can show where the game is; `--do LINE` does an action before the story plays (`--do "transform into wolf"`).
 - A game in a browser: the engine built for the web fetches the `content.mage` that lies beside its page and plays it, and loads on the page's one thread. A game for the web is the engine's web files and its `content.mage`, on any web host.
 
