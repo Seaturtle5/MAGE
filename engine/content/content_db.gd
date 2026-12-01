@@ -14,7 +14,7 @@ const SCHEMA := {
 		"statuses": "fields", "warnings": "fields", "refreshed": "script", "collapse": "script", "wake": "script", "source": "meta",
 		"fast travel zone": "text", "sheltered": "script", "rested": "script"},
 	"pack": {"name": "text", "version": "text", "authors": "text", "requires": "list", "license": "text",
-		"title": "text", "subtitle": "text", "logo": "text", "background": "text", "about": "text",
+		"title": "text", "subtitle": "text", "logo": "text", "background": "text", "icon": "text", "about": "text",
 		"menu icons": "list", "loading": "text", "loading frames": "text", "art": "text",
 		"start notice": "text", "start notice title": "text", "feedback webhook": "text", "feedback receiver": "text"},
 	"hunt_rules": {"event level limit": "text", "event level limit off when": "text", "explored event level limit": "text",
@@ -239,8 +239,20 @@ var art_off: Array = []
 var asked: Dictionary = {}
 var _folder_of: Dictionary = {}  ## pack path -> index of the folder it was found in
 ## What load_folders checked: "everything", or for a built game's content
-## "nothing" or "added" (only the packs lying beside it).
+## "nothing" or "added" (only the packs lying beside it); "some" when only the
+## packs of `check_only` were, and "before" when these very files were found
+## checked by this engine at an earlier start (`check_record`).
 var checked := ""
+## Set before load_folders(): pack folders whose scripts are the only ones
+## checked, for a tool that has checked the other packs itself and tries one
+## pack again and again (see Validator.run()).
+var check_only: Array = []
+## Set before load_folders(): a file to remember a clean check in. The next
+## load of the very same files (their names, sizes and times of change) by
+## the same engine finds them there and is not checked again. Empty: every
+## load is checked.
+var check_record := ""
+var _read_files: Array = []  ## what load_folders read, in order: [file, its size]
 ## event -> {outcome: resolution number} (`outcomes: fed = 1`, or an outcome named outcome_N)
 var outcome_numbers: Dictionary = {}
 ## For a tool that keeps the parsed definitions for itself (an editor): set
@@ -432,11 +444,7 @@ func load_folders(folders: Array) -> void:
 			found[id] = {"path": pack_path, "requires": info.get("requires", []), "manifest": manifest, "name": info.get("name", id)}
 			_folder_of[pack_path] = folders.find(folder)
 	var order := _load_order(found)
-	for i in order.size():
-		_set_progress("Loading packs", str(found[order[i]].name), i, order.size())
-		var first := _parse_results.size()
-		load_pack(found[order[i]].path)
-		_drop_source_lines(_parse_results.slice(first))
+	_read_packs(order.map(func(id: String) -> String: return found[id].path), order.map(func(id: String) -> String: return str(found[id].name)))
 	_set_progress("Linking content", "", order.size(), order.size())
 	_finish()
 	var added: Array = []  # packs on the disk, beside a built game's content
@@ -454,14 +462,72 @@ func load_folders(folders: Array) -> void:
 		if not added.is_empty():
 			_set_progress("Checking content", "", order.size(), order.size())
 			Validator.run(self, added, true)
-	else:
-		checked = "everything"
+	elif not check_only.is_empty():
+		checked = "some"
 		_set_progress("Checking content", "", order.size(), order.size())
-		Validator.run(self, [], true)
+		Validator.run(self, check_only, true)
+	else:
+		var mark := _files_mark() if check_record != "" else ""
+		if mark != "" and _checked_before(mark):
+			checked = "before"
+		else:
+			checked = "everything"
+			_set_progress("Checking content", "", order.size(), order.size())
+			var first := diagnostics.size()
+			Validator.run(self, [], true)
+			if mark != "" and errors().is_empty():
+				_remember_check(mark, diagnostics.slice(first))
 	# Play needs only the scripts it reaches, compiled again when first played.
 	_programs.clear()
 	forget_compiled()
 	_set_progress("Done", "", order.size(), order.size())
+
+
+## What stands for the files just read, as this engine reads them: the same
+## again only while no file was added, taken away or changed. Empty when
+## nothing was read from the disk.
+func _files_mark() -> String:
+	if _read_files.is_empty():
+		return ""
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	# Packs inside the program have no time of their own: the program's stands for them.
+	hash.update(("MAGE %s\t%d\n" % [MageFile.engine(), FileAccess.get_modified_time(OS.get_executable_path())]).to_utf8_buffer())
+	var lines: PackedStringArray = []
+	for entry: Array in _read_files:
+		var file := str(entry[0])
+		lines.append("%s\t%d\t%d" % [file, int(entry[1]), 0 if ContentFiles.is_built(file) else FileAccess.get_modified_time(file)])
+	# Pictures are checked by their names: one added or taken away counts, a repainted one does not.
+	for p: Dictionary in packs:
+		var images := str(p.path).path_join("images")
+		var names := ContentFiles.files_in(images)
+		names.sort()
+		lines.append("%s\t%s" % [images, "|".join(names)])
+	hash.update("\n".join(lines).to_utf8_buffer())
+	return hash.finish().hex_encode()
+
+
+## Takes an earlier clean check of these very files into use: what it warned
+## of and what it noted. False when there is none.
+func _checked_before(mark: String) -> bool:
+	if not FileAccess.file_exists(check_record):
+		return false
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(check_record))
+	if not read is Dictionary or str(read.get("mark", "")) != mark or not read.get("warnings") is Array:
+		return false
+	for d: Variant in read.warnings:
+		if d is Dictionary:
+			warning(str(d.get("path", "")), int(d.get("line", 0)), str(d.get("message", "")))
+	for path: Variant in read.get("asked", []):
+		asked[str(path)] = true
+	return true
+
+
+func _remember_check(mark: String, found: Array) -> void:
+	DirAccess.make_dir_recursive_absolute(check_record.get_base_dir())
+	var file := FileAccess.open(check_record, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"mark": mark, "warnings": found, "asked": asked.keys()}))
 
 
 ## Whether the content file in use was checked by this very engine when it was
@@ -520,7 +586,7 @@ func branding() -> Dictionary:
 		var d: FscParser.Definition = p.def
 		if d.fields.has("title"):
 			out = {"pack": p.id, "path": p.path}
-			for key in ["title", "subtitle", "logo", "background", "about", "version", "start notice title", "feedback webhook", "feedback receiver"]:
+			for key in ["title", "subtitle", "logo", "background", "icon", "about", "version", "start notice title", "feedback webhook", "feedback receiver"]:
 				out[key] = d.fields[key].value if d.fields.has(key) else ""
 			out["start notice"] = long_text(d.fields["start notice"]) if d.fields.has("start notice") else ""
 			out["menu icons"] = _list(d, "menu icons")  # pictures shown beside a hovered menu entry
@@ -609,28 +675,99 @@ func load_pack(pack_path: String) -> void:
 	_collect_files(pack_path, files)
 	files.sort()
 	for f in files:
-		var text := ContentFiles.text(f)
-		_check_unconverted(text, f)
-		var r := FscParser.parse(text, f)
-		if "exit of" in text:
-			_mentions_exits[f] = true
-		diagnostics.append_array(r.diagnostics)
-		_parse_results.append(r)
-		for d in r.definitions:
-			if d.type == "pack":
-				packs.append({"id": d.id, "path": pack_path, "def": d, "folder": int(_folder_of.get(pack_path, 0)),
-					"art": d.fields["art"].value if d.fields.has("art") else ""})
-			_add(d, r)
+		_take(pack_path, _read_file(f))
+
+
+## Text read at a time by _read_packs(), in bytes: enough for every processor
+## to have work, little enough that the lines read are soon made small.
+const _READ_AT_A_TIME := 6 * 1024 * 1024
+
+
+## Loads packs to be played, in this order. The files are read and parsed on
+## every processor, a few megabytes of text at a time; their definitions are
+## then taken in one after another, in the order one processor would read
+## them, and made small (_drop_source_lines()) before the next files are read.
+func _read_packs(paths: Array, names: Array) -> void:
+	var files: Array = []  # [pack index, file]
+	for i in paths.size():
+		var found: Array = []
+		_collect_files(paths[i], found)
+		found.sort()
+		for f: String in found:
+			files.append([i, f])
+	# A browser page has one thread, and one processor gains nothing from tasks.
+	var together := not OS.has_feature("nothreads") and OS.get_processor_count() > 1
+	var at := 0
+	while at < files.size():
+		_set_progress("Loading packs", str(names[files[at][0]]), int(files[at][0]), paths.size())
+		var end := at
+		var bytes := 0
+		while end < files.size() and (bytes < _READ_AT_A_TIME or not together) and end - at < (512 if together else 1):
+			bytes += ContentFiles.size(files[end][1])
+			end += 1
+		for index in range(at, end):
+			_read_files.append([files[index][1], ContentFiles.size(files[index][1])])
+		var read: Array = []
+		read.resize(end - at)
+		if together and end - at > 1:
+			var first := at
+			var task := WorkerThreadPool.add_group_task(func(index: int) -> void: read[index] = _read_file(files[first + index][1]), end - at, -1, false, "Reading packs")
+			WorkerThreadPool.wait_for_group_task_completion(task)
+		else:
+			for index in end - at:
+				read[index] = _read_file(files[at + index][1])
+		var first_result := _parse_results.size()
+		for index in end - at:
+			_take(str(paths[files[at + index][0]]), read[index])
+		_drop_source_lines(_parse_results.slice(first_result))
+		at = end
+
+
+## Reads and parses one file; touches nothing of the content, so it can run
+## on any thread. Returns {"result", "unconverted": [lines], "exits": whether
+## its text names an exit a story changes}.
+static func _read_file(path: String) -> Dictionary:
+	var text := ContentFiles.text(path)
+	return {"result": FscParser.parse(text, path), "unconverted": _unconverted_lines(text), "exits": "exit of" in text}
+
+
+## Takes a read file's definitions into the content.
+func _take(pack_path: String, read: Dictionary) -> void:
+	var r: FscParser.Result = read.result
+	for n: int in read.unconverted:
+		error(r.path, n, _UNCONVERTED)
+	if read.exits:
+		_mentions_exits[r.path] = true
+	diagnostics.append_array(r.diagnostics)
+	_parse_results.append(r)
+	for d in r.definitions:
+		if d.type == "pack":
+			packs.append({"id": d.id, "path": pack_path, "def": d, "folder": int(_folder_of.get(pack_path, 0)),
+				"art": d.fields["art"].value if d.fields.has("art") else ""})
+		_add(d, r)
+
+
+const _UNCONVERTED := "Line left unconverted by the conversion assistant: rewrite it in the content format, then remove the marker."
+
+
+## Reports the lines of a text that a conversion tool left unconverted.
+func _check_unconverted(text: String, path: String) -> void:
+	for n: int in _unconverted_lines(text):
+		error(path, n, _UNCONVERTED)
 
 
 ## Drafts from a conversion tool mark every line it could not convert
 ## with "// UNCONVERTED:". A pack with such a marker never loads.
-func _check_unconverted(text: String, path: String) -> void:
+static func _unconverted_lines(text: String) -> Array:
+	var found: Array = []
+	if "// UNCONVERTED:" not in text:
+		return found
 	var n := 0
 	for line in text.split("\n"):
 		n += 1
 		if line.strip_edges().begins_with("// UNCONVERTED:"):
-			error(path, n, "Line left unconverted by the conversion assistant: rewrite it in the content format, then remove the marker.")
+			found.append(n)
+	return found
 
 
 func _collect_files(path: String, out: Array) -> void:

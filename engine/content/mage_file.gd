@@ -93,6 +93,11 @@ func count() -> int:
 	return _files.size()
 
 
+## A file's size as it was packed, in bytes (0 when it is not there).
+func size_of(inside: String) -> int:
+	return int(_files[inside][2]) if _files.has(inside) else 0
+
+
 ## A file's bytes as they were packed; empty when it is not there.
 func bytes(inside: String) -> PackedByteArray:
 	if not _files.has(inside):

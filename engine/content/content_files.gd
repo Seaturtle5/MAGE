@@ -73,6 +73,14 @@ static func bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(path)
 
 
+## A file's size in bytes as the game reads it (0 when it is not there).
+static func size(path: String) -> int:
+	if is_built(path):
+		return _built.size_of(_inside(path)) if _built != null else 0
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file.get_length() if file != null else 0
+
+
 static func text(path: String) -> String:
 	if is_built(path):
 		return bytes(path).get_string_from_utf8()

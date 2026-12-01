@@ -12,12 +12,41 @@ extends RefCounted
 const PICTURES := ["png", "jpg", "jpeg", "webp"]
 
 
-static func build(folders: Array, out_path: String) -> Dictionary:
+## How far a build on another thread has come, for whoever waits for it:
+## now() is {"step": what it does, "pack": which pack or part, "done", "total"}.
+class Progress:
+	extends RefCounted
+	var _lock := Mutex.new()
+	var _db: ContentDB = null
+	var _packing: Dictionary = {}
+
+	func now() -> Dictionary:
+		_lock.lock()
+		var out: Dictionary = _packing.duplicate() if not _packing.is_empty() else _db.progress() if _db != null else {}
+		_lock.unlock()
+		if out.is_empty():
+			out = {"step": "Finding packs", "pack": "", "done": 0, "total": 0}
+		return out
+
+	func _loading(db: ContentDB) -> void:
+		_lock.lock()
+		_db = db
+		_lock.unlock()
+
+	func _pack(name: String, done: int, total: int) -> void:
+		_lock.lock()
+		_packing = {"step": "Packing the game", "pack": name, "done": done, "total": total}
+		_lock.unlock()
+
+
+static func build(folders: Array, out_path: String, progress: Progress = null) -> Dictionary:
 	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "id": "", "version": ""}
 	if folders.is_empty():
 		result.errors.append({"path": "", "line": 0, "message": "No packs were named to build from."})
 		return result
 	var db := ContentDB.new()
+	if progress != null:
+		progress._loading(db)
 	db.load_folders(folders)
 	for d: Dictionary in db.diagnostics:
 		if d.severity == "error":
@@ -41,6 +70,8 @@ static func build(folders: Array, out_path: String) -> Dictionary:
 	var ids: Array = []
 	for p: Dictionary in db.packs:
 		ids.append(p.id)
+		if progress != null:
+			progress._pack(str(p.def.fields["name"].value) if p.def.fields.has("name") else str(p.id), ids.size() - 1, db.packs.size())
 		for file: String in pack_files(str(p.path)):
 			var data := ContentFiles.bytes(file)
 			# Text shrinks to a quarter; pictures are packed already.

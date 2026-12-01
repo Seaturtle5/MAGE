@@ -28,6 +28,7 @@ const MapView := preload("res://ui/map_view.gd")
 const CONTENT_PREFS := "user://content_settings.json"
 ## The player's own packs folder, where pictures added in play go (PlayerArt).
 const PLAYER_PACKS := "user://packs"
+const CHECK_RECORD := "user://content_check.json"  ## the last clean check of the packs (ContentDB.check_record)
 const WEB_CONTENT := "/tmp/content.mage"  ## where a browser game keeps the content file it fetched
 const INSIDE_CONTENT := "res://content.mage"  ## a content file inside the program itself (an Android app)
 ## Display preferences, kept outside saves.
@@ -187,6 +188,10 @@ func _ready() -> void:
 	theme = FsTheme.build()
 	_build()
 	db = ContentDB.new()
+	db.check_only = launch.check_only
+	if not test_content and shot_path == "":
+		# A clean check of these very files is remembered: the next start is not checked again.
+		db.check_record = launch.data_path(CHECK_RECORD)
 	if content_problem != "":
 		db.error(_content_file(), 0, content_problem)
 		_show_errors(db.errors())
@@ -238,6 +243,7 @@ func _after_load(start: String, test_content: bool) -> void:
 	var title := str(db.branding().get("title", ""))
 	if title != "":
 		get_window().title = title  # the game's name, not the engine's
+	_use_game_icon()
 	report_button.tooltip_text = _report_tip()
 	if shot_path == "":
 		_load_art_prefs()
@@ -256,10 +262,40 @@ func _after_load(start: String, test_content: bool) -> void:
 		_take_screenshot.call_deferred()
 
 
+## The game's own icon on its window (the game pack's `icon:`), in place of the engine's.
+func _use_game_icon() -> void:
+	var icon := str(db.branding().get("icon", ""))
+	if icon == "" or DisplayServer.get_name() == "headless":
+		return
+	var file := db.image_file(icon)
+	var image := ContentFiles.image(file) if file != "" else null
+	if image != null:
+		DisplayServer.set_icon(image)
+
+
 ## A tool asked for a game's content file instead of a game (`--build FILE`):
-## builds it from the --packs folders, says how it went and quits.
+## builds it from the --packs folders, says how it went and quits. With
+## `--build-progress FILE` the build runs on a thread and the file says how
+## far it has come.
 func _build_content() -> void:
-	var result := GameBuilder.build(launch.packs, launch.build)
+	var result: Dictionary = {}
+	if launch.build_progress != "" and not OS.has_feature("nothreads"):
+		var progress := GameBuilder.Progress.new()
+		var worker := Thread.new()
+		worker.start(GameBuilder.build.bind(launch.packs, launch.build, progress))
+		var last := ""
+		while worker.is_alive():
+			var now := JSON.stringify(progress.now())
+			if now != last:
+				last = now
+				var note := FileAccess.open(launch.build_progress, FileAccess.WRITE)
+				if note != null:
+					note.store_string(now)
+					note.close()
+			await get_tree().create_timer(0.1).timeout
+		result = worker.wait_to_finish()
+	else:
+		result = GameBuilder.build(launch.packs, launch.build)
 	if launch.build_report != "":
 		var file := FileAccess.open(launch.build_report, FileAccess.WRITE)
 		if file != null:

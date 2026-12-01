@@ -180,7 +180,7 @@ func _collect_images() -> void:
 func _check_images() -> void:
 	for type in db.definitions:
 		for d: FscParser.Definition in db.all_of(type).values():
-			for key in (["logo", "background"] if type == "pack" else ["image"]):
+			for key in (["logo", "background", "icon"] if type == "pack" else ["image"]):
 				if not d.fields.has(key):
 					continue
 				var field: FscParser.Field = d.fields[key]

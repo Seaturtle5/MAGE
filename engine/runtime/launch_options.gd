@@ -17,12 +17,17 @@ extends RefCounted
 ##                     a number, yes or no, or words
 ##   --debug [N]       debug mode: `game.debug` reads N (1 when no number
 ##                     follows) instead of 0, for content's debug lines
+##   --check-only DIR  check only this pack's scripts as the game loads (can
+##                     be repeated): for a tool that has checked the other
+##                     packs itself and tries one pack again and again
 ##   --content FILE    play this built content file (a `content.mage`)
 ##                     instead of the one beside the program
 ##   --build FILE      do not play: build the packs of the --packs folders
 ##                     into this content file (GameBuilder), then quit
 ##   --build-report FILE  write the build's result there as JSON, for the
 ##                     tool that asked for the build
+##   --build-progress FILE  while building, keep writing there how far the
+##                     build has come, as JSON: {"step", "pack", "done", "total"}
 ##
 ## Together they let a pack be tried without touching the player's saves,
 ## and let a tool build a game with the engine alone.
@@ -39,6 +44,8 @@ var debug := 0
 var content := ""
 var build := ""
 var build_report := ""
+var build_progress := ""
+var check_only: Array = []
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -66,6 +73,10 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 				options.build = value
 			"--build-report":
 				options.build_report = value
+			"--build-progress":
+				options.build_progress = value
+			"--check-only":
+				options.check_only.append(value)
 			"--scenario":
 				options.scenario = value
 			"--start":

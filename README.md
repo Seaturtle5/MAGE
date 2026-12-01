@@ -115,7 +115,7 @@ authors: Your name
 requires: base-pack
 ```
 
-The pack that is the game also sets `title`, `subtitle`, `logo`, `background` and `about`, and may set a `start notice` (shown each time the game starts), a `feedback webhook` (a Discord webhook address that the Report a bug / Feedback button sends players' short reports to) and a `feedback receiver` (an address of your own that gets the whole report as JSON, with the state of the game and a save when the player allows it).
+The pack that is the game also sets `title`, `subtitle`, `logo`, `background`, `icon` (a picture for the game's window, in place of the engine's) and `about`, and may set a `start notice` (shown each time the game starts), a `feedback webhook` (a Discord webhook address that the Report a bug / Feedback button sends players' short reports to) and a `feedback receiver` (an address of your own that gets the whole report as JSON, with the state of the game and a save when the player allows it).
 
 Content files are meant to be read and written without programming. A short example:
 
@@ -169,11 +169,15 @@ Options go after `--`:
 | `--set PATH=VALUE` | Set a value before the story plays (can be repeated): a number, `yes` or `no`, or words |
 | `--debug [N]` | Debug mode: `game.debug` reads N (1 when no number follows) instead of 0, so content can show its debug lines (`if game.debug:`); not saved |
 | `--seed N` | Fix the random seed |
+| `--check-only DIR` | Check only this pack's scripts as the game loads (can be repeated): for a tool that has checked the other packs itself and tries one pack again and again |
 | `--content FILE` | Play this built content file instead of the `content.mage` next to the program |
 | `--build FILE` | Do not play: build the packs of the `--packs` folders into this content file, then quit |
 | `--build-report FILE` | With `--build`: write the result there as JSON (`ok`, `errors` with file, line and message, `packs`, `files`, `bytes`, `game`, `id`, `version`) |
+| `--build-progress FILE` | With `--build`: while building, keep writing there how far the build has come, as JSON (`step`, `pack`, `done`, `total`) |
 
 `--only-packs` with `--data` tries out a pack without touching the player's saves, settings or own packs.
+
+A game played from pack folders checks its content when it starts. A clean check is remembered (in `content_check.json` in the data folder), so the next start of the very same files, by the same engine, is not checked again; any file added, removed or changed brings the check back.
 
 ## Building a game
 

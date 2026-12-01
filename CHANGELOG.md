@@ -11,6 +11,11 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A built game keeps its saves and settings in a folder of its own (`games/<the game pack's ID>` in the engine's data folder).
 - The window shows the game's title instead of the engine's name.
 - An Android app reads a `content.mage` that lies among the app's own files (`assets/content.mage` in the package).
+- A game played from pack folders remembers a clean content check: the next start of the very same files, by the same engine, is not checked again (all 59 Flexible Survival packs: 22 seconds to under 5). Any file added, removed or changed brings the check back.
+- Packs are read on every processor when the game loads.
+- `--check-only DIR` checks only that pack's scripts as the game loads, for a tool that has checked the other packs itself and tries one pack again and again.
+- `--build-progress FILE` with `--build`: the engine keeps writing there how far the build has come, so a tool can show it.
+- The game pack's `icon:` (a picture's ID) is the icon of the game's window, in place of the engine's.
 - A game in a browser: the engine built for the web fetches the `content.mage` that lies beside its page and plays it, and loads on the page's one thread. A game for the web is the engine's web files and its `content.mage`, on any web host.
 
 ## 1.0.3.1 (2026-11-30)
