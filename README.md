@@ -167,6 +167,8 @@ Options go after `--`:
 | `--start ID` | Skip the title screen and start at this location |
 | `--play ID` | Then play a story: a scene's ID, `event:<id>`, or a story inside content as `<type>:<id>#<field>` (`character:adam#talk`) |
 | `--set PATH=VALUE` | Set a value before the story plays (can be repeated): a number, `yes` or `no`, or words |
+| `--do LINE` | Do an action before the story plays, as a story would (can be repeated): `--do "transform into wolf"` |
+| `--trace FILE` | Keep writing there which passages the stories play, as JSON (`count`, and `played`: the last forty, each with `story`, `path`, `line` and how its `text` begins), for a tool that shows where the game is |
 | `--debug [N]` | Debug mode: `game.debug` reads N (1 when no number follows) instead of 0, so content can show its debug lines (`if game.debug:`); not saved |
 | `--seed N` | Fix the random seed |
 | `--check-only DIR` | Check only this pack's scripts as the game loads (can be repeated): for a tool that has checked the other packs itself and tries one pack again and again |

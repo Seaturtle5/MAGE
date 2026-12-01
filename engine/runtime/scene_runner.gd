@@ -590,7 +590,10 @@ func run() -> void:
 		match ins.op:
 			"text":
 				if not ins.text.has("error"):
-					game.emit({"type": "paragraph", "spans": game.render(ins.text)})
+					var spans: Array = game.render(ins.text)
+					game.emit({"type": "paragraph", "spans": spans})
+					if game.tracing:
+						game.note_played(str(f.pid), prog.path, int(ins.line), spans)
 			"page":
 				game.emit({"type": "page_break"})
 				status = "continue"

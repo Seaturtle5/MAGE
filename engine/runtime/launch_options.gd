@@ -15,6 +15,12 @@ extends RefCounted
 ##                     (`character:adam#talk`)
 ##   --set PATH=VALUE  set a value before the story plays (can be repeated):
 ##                     a number, yes or no, or words
+##   --do LINE         do an action before the story plays, as a story would
+##                     (can be repeated): `--do "transform into wolf"`
+##   --trace FILE      keep writing there which passages the stories play, as
+##                     JSON: {"count", "played": [{"story", "path", "line",
+##                     "text"}]}, the newest last, for a tool that shows where
+##                     the game is
 ##   --debug [N]       debug mode: `game.debug` reads N (1 when no number
 ##                     follows) instead of 0, for content's debug lines
 ##   --check-only DIR  check only this pack's scripts as the game loads (can
@@ -46,6 +52,8 @@ var build := ""
 var build_report := ""
 var build_progress := ""
 var check_only: Array = []
+var actions: Array = []
+var trace := ""
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -77,6 +85,10 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 				options.build_progress = value
 			"--check-only":
 				options.check_only.append(value)
+			"--do":
+				options.actions.append(value)
+			"--trace":
+				options.trace = value
 			"--scenario":
 				options.scenario = value
 			"--start":
@@ -137,6 +149,13 @@ func begin(game: Game) -> bool:
 		return false
 	for path in values:
 		game.set_value(path, values[path])
+	for line: String in actions:
+		var effect := Effect.compile(line.strip_edges().trim_prefix("~").strip_edges())
+		if effect.has("error"):
+			game.warn("The action '%s' cannot be done: %s" % [line, effect.error])
+		else:
+			game.apply(effect)
+	game.tracing = trace != ""
 	if play.begins_with("event:"):
 		var event := play.trim_prefix("event:")
 		if not game.content.has(event, "event"):

@@ -678,7 +678,21 @@ func _pass_clicks(node: Node) -> void:
 
 # --- Game output ------------------------------------------------------------
 
+## For a tool that tries a pack (`--trace FILE`): writes down which passages
+## the stories played, when there are new ones.
+var _trace_written := -1
+
+func _write_trace() -> void:
+	if launch.trace == "" or game == null or game.played_count == _trace_written:
+		return
+	_trace_written = game.played_count
+	var file := FileAccess.open(launch.trace, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"count": game.played_count, "played": game.played}))
+
+
 func _drain() -> void:
+	_write_trace()
 	var waiting := false
 	for e in game.take_output():
 		match e.type:
@@ -3520,6 +3534,8 @@ func _reset_game() -> void:
 		game.dispose()
 	game = Game.new(db, seed_value if seed_value != 0 else int(Time.get_unix_time_from_system()))
 	game.debug = _debug_level()
+	game.tracing = launch.trace != ""
+	_trace_written = -1
 	history.clear()
 	location_view = {}
 	mode = ""

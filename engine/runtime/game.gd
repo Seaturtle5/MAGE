@@ -92,6 +92,14 @@ func emit(event: Dictionary) -> void:
 
 
 ## Removes and returns all output produced so far.
+## Notes a passage a story just played, for a tool that asked (see `tracing`).
+func note_played(story: String, path: String, line: int, spans: Array) -> void:
+	played.append({"story": story, "path": path, "line": line, "text": TextTemplate.plain(spans).strip_edges().left(90)})
+	played_count += 1
+	if played.size() > PLAYED_KEPT:
+		played = played.slice(played.size() - PLAYED_KEPT)
+
+
 func take_output() -> Array:
 	var out := output
 	output = []
@@ -117,6 +125,13 @@ var play_loops: Array = []  ## [index, count] of `play X N times` running inside
 ## The debug level (`game.debug`): 0 in normal play; the start option `--debug [N]`
 ## or `--set game.debug=N` raises it. Not saved, as the original's debugactive.
 var debug := 0
+## For a tool that tries a pack (`--trace FILE`): while set, the passages a
+## story plays are noted in `played`, the newest last: {"story", "path",
+## "line", "text": how the passage begins}. Never saved.
+var tracing := false
+var played: Array = []
+var played_count := 0  ## how many were noted in all (only the last PLAYED_KEPT are kept)
+const PLAYED_KEPT := 40
 ## The player is looking at themself (LooksSystem): their own description is being shown.
 var looking := 0
 var looking_asked := false  ## a text asked whether the player is looking at themself
