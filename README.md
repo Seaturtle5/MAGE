@@ -1,12 +1,17 @@
 # MAGE
 
-MAGE (Modular Adventure Game Engine) runs text-driven adventure and role-playing games. The engine knows the rules: time, travel, conversations, fights, items, saving. The game itself comes from content packs. These are folders of plain text files and images that describe the places, characters, items, events and creatures, and every line of text the player reads.
+MAGE (Modular Adventure Game Engine) is an engine for text-driven adventure and role-playing games. The engine knows the rules: time, travel, conversations, fights, items, saving. The game itself comes from content packs: folders of plain text files and pictures that describe the places, characters, items, events and creatures, and every line the player reads. You write a game without programming, and the engine turns your packs into a finished game for Windows, Linux, macOS, Android and the web.
 
 ![A place in the example game: its description, who is here, the ways out and what the player can do](docs/images/place.png)
 
-MAGE is a Godot 4.7 project written in GDScript. It runs offline on the desktop. Version 1.0.0 is its first public version; the content format and save format will still change, and the [changelog](CHANGELOG.md) says what did.
+- **A game is text you can read.** Packs are plain files; any text editor will do, and a checker names every mistake with its file and line.
+- **Or use the editor.** [MAGE:EDITOR](https://github.com/Seaturtle5/MAGE-EDITOR) builds packs from sentences, a story board and a map, starts the real game on your pack, and builds the finished game.
+- **A finished game is yours.** The engine's program under your game's name, with your title and icon, and one content file that players cannot open with ordinary tools.
+- **It plays offline.** No account and no server. Nothing is sent anywhere unless a player sends a bug report to an address the game's maker has set.
 
-Packs can be written by hand in a text editor, or made with [MAGE:EDITOR](https://github.com/Seaturtle5/MAGE-EDITOR), which builds them from sentences, a story board and a map.
+To try it, take the newest download from [Releases](https://github.com/Seaturtle5/MAGE/releases), unpack it and start `MAGE.exe` (Windows) or `MAGE.x86_64` (Linux): the small example game starts. The content format and the save format can still change between versions; the [changelog](CHANGELOG.md) says what did.
+
+MAGE is a Godot 4.7 project written in GDScript.
 
 ## Contents
 
@@ -150,7 +155,9 @@ Add folders after `--` to check packs elsewhere.
 
 ## Running it
 
-Open the folder in the Godot 4.7 editor and press Play to play the example game, or start it from a terminal:
+From a download, start the program: it plays the packs in the `packs` folder beside it.
+
+From this repository, open the folder in the Godot 4.7 editor and press Play to play the example game, or start it from a terminal:
 
 ```
 godot --path . -- --packs /path/to/packs
@@ -191,7 +198,9 @@ My Game/
     content.mage       every pack of the game
 ```
 
-The engine makes the content file itself, so no Godot is needed to build a game: the program from a MAGE release is enough.
+The easy way is [MAGE:EDITOR](https://github.com/Seaturtle5/MAGE-EDITOR): put its program in the folder of a MAGE download and choose **Pack › Build the game**. It makes the game for every system whose engine file lies there, with the game's name, version and icon, and a zip of each to hand out. The games for macOS, Android and the web are made without a Mac or a phone; we have not yet run them on a Mac, a phone or a web server.
+
+By hand it is one command. The engine makes the content file itself, so no Godot is needed to build a game: the program from a MAGE download is enough.
 
 ```
 MAGE.exe --headless -- --build "My Game/content.mage" --packs packs

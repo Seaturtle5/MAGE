@@ -142,7 +142,7 @@ static func tick(game) -> void:
 		say(game, text(game, "humanity loss"))
 		if game.role_number("sanity") < int(text(game, "journal hint below", "50")):
 			say(game, text(game, "journal hint"))
-	# Survival rules can keep sanity from running out (Flexible Survival's Researcher start).
+	# Survival rules can keep sanity from running out (for a start that is spared it, say).
 	var floor_when := text(game, "sanity floor when", "")
 	if sanity != "" and game.role_number("sanity") < 1 and floor_when != "" and Condition.evaluate(Condition.compile(floor_when), game):
 		game.set_value(sanity, 1)

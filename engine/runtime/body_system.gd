@@ -82,7 +82,7 @@ static func infect(game, form: String, all: bool = false, keep_sex: bool = false
 	remember_strain(game, form)
 	if not all:
 		_infection_hooks(game, form)
-	# Infection rules can block infection altogether (Flexible Survival's Researcher start);
+	# Infection rules can block infection altogether (a start that keeps the player clean, say);
 	# `infection.bypass` says the infecting creature gets through anyway (research bypass).
 	if not all and rule(game, "blocked when"):
 		game.state.values.erase("infection.bypass")
@@ -114,7 +114,7 @@ static var _in_infection_hooks := false
 ## Hooks "on: infection" (CombatSystem.hooks: text and effects, played at once):
 ## an infectious creature's strain is about to infect, before the infection
 ## rules decide whether it takes hold. `infection.creature` names the creature
-## and `infection.bypass` is still set (Flexible Survival's vial collecting,
+## and `infection.bypass` is still set (a game's collecting of samples,
 ## Core Mechanics/Infections.i7x:404-405).
 static func _infection_hooks(game, form: String) -> void:
 	if _in_infection_hooks:
@@ -140,7 +140,7 @@ static func _roll(game, form: String, keep_sex: bool = false) -> void:
 			available.append(part)
 	# With nothing left to change, the body roll still adjusts size and sex.
 	var part: String = "torso" if available.is_empty() else available[game.rng.range_int(0, available.size() - 1)]
-	# The infection rules' `asks when` (Flexible Survival's Microwaved feat): the player is
+	# The infection rules' `asks when` (a feat that lets the player refuse, say): the player is
 	# warned and may refuse this change (SceneRunner, an `infection_ask` frame).
 	if rule(game, "asks when") and game.runner != null:
 		game.runner.ask_infection(form, part, keep_sex)

@@ -9,11 +9,11 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 **New**
 - Building a game: the engine packs a game's packs into one content file, `content.mage` (their text and pictures, compressed and encrypted, so players cannot open, read or change them with ordinary tools): `MAGE --headless -- --build FILE --packs DIR`, with `--build-report FILE` for the result as JSON. No Godot is needed. A game with errors is not built.
 - A program with a `content.mage` beside it plays that content (`--content FILE` names another); packs in the usual folders still load beside it.
-- A built game skips the content check at start, because the build did it (all 59 Flexible Survival packs: 33 seconds to 7). Packs lying beside it are still checked, and a content file built by another engine version is checked again in full.
+- A built game skips the content check at start, because the build did it (a game of 59 packs: 33 seconds to 7). Packs lying beside it are still checked, and a content file built by another engine version is checked again in full.
 - A built game keeps its saves and settings in a folder of its own (`games/<the game pack's ID>` in the engine's data folder).
 - The window shows the game's title instead of the engine's name.
 - An Android app reads a `content.mage` that lies among the app's own files (`assets/content.mage` in the package).
-- A game played from pack folders remembers a clean content check: the next start of the very same files, by the same engine, is not checked again (all 59 Flexible Survival packs: 22 seconds to under 5). Any file added, removed or changed brings the check back.
+- A game played from pack folders remembers a clean content check: the next start of the very same files, by the same engine, is not checked again (a game of 59 packs: 22 seconds to under 5). Any file added, removed or changed brings the check back.
 - Packs are read on every processor when the game loads.
 - `--check-only DIR` checks only that pack's scripts as the game loads, for a tool that has checked the other packs itself and tries one pack again and again.
 - `--build-progress FILE` with `--build`: the engine keeps writing there how far the build has come, so a tool can show it.
@@ -26,7 +26,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 **New**
 - Test runs: an `effect LINE` step in scenarios, and `answer TEXT` in screenshot steps for a typed answer; `load ID` in screenshot steps loads a save from the run's save folder (a bug report's save, say), and `open picture` shows the scene's picture large.
-- The game needs about a third of the memory with many packs: a definition's raw lines go once its pack is read, scene scripts and script fields are kept as compact lines and parsed when first played, and the content check lets checked scripts go as it goes (all 59 Flexible Survival packs: 2.4 GB at most, now 0.75 GB). Loading takes a few seconds longer.
+- The game needs about a third of the memory with many packs: a definition's raw lines go once its pack is read, scene scripts and script fields are kept as compact lines and parsed when first played, and the content check lets checked scripts go as it goes (a game of 59 packs: 2.4 GB at most, now 0.75 GB). Loading takes a few seconds longer.
 
 **Changed**
 - The pack check script is now in the engine's own folder: `godot --headless --path . --script res://validate_packs.gd`.
@@ -162,7 +162,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## 1.0.0 (2026-11-17): first public version
 
-The first public version, used for Flexible Survival's first public test build.
+The first public version.
 
 **Player-facing**
 - A **Report a bug / Feedback** button in the bottom bar and on the main menu. A game sets `feedback webhook:` (a Discord webhook) in its pack; the report holds the player's text, an optional Discord username, the place and scene, the last ten steps and the game's and engine's versions, and nothing else.
@@ -179,4 +179,4 @@ The first public version, used for Flexible Survival's first public test build.
 - Text values and choice descriptions that hold markup are rendered when shown.
 - An action's leading `command:` line is kept as its command words, not shown as text.
 - The validator checks feat names, the form in `transform … into X`, fight values changed in an encounter, and choices in scenes played for each companion.
-- Faster loading: all packs of Flexible Survival load in about 18 seconds instead of 41.
+- Faster loading: a game of 59 packs loads in about 18 seconds instead of 41.

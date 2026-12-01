@@ -454,7 +454,7 @@ func set_value(path: String, v: Variant) -> void:
 
 ## Whether `~ infect X` takes (the original's Infect "X", MultiInfect, Infections.i7x:400-403,
 ## 492-518): not with a banned creature, and not with a creature marked `infectious: no`
-## unless the infection rules' `infects regardless when` holds (Flexible Survival: its
+## unless the infection rules' `infects regardless when` holds (a game's
 ## research bypass, around which the original lifted the flag). X is a
 ## creature, or a form: then the creatures of that strain count, and it takes if any of
 ## them could; a form no creature has always takes. `anyway` ("~ infect X even if not

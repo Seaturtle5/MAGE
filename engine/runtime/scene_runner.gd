@@ -1098,7 +1098,7 @@ func enter_text(text: String) -> bool:
 
 
 ## An infection about to change a part while the infection rules' `asks when` holds
-## (Flexible Survival's Microwaved): the rules' `ask` text (with `infection.name`, the
+## (a feat that lets the player refuse, say): the rules' `ask` text (with `infection.name`, the
 ## strain's name, and `infection.part`), then Allow (`allow label`) makes the change
 ## and Refuse (`refuse label`) shows `refused` instead.
 func ask_infection(form: String, part: String, keep_sex: bool) -> void:
