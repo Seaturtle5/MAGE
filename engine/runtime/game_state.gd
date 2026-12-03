@@ -45,6 +45,8 @@ var exits: Dictionary = {}
 var storage: Dictionary = {}
 ## What the player has collected (CollectionSystem): collection id -> {entry -> count}.
 var collections: Dictionary = {}
+## Item IDs in the quickbar's cells, "" for an empty cell (QuickbarSystem).
+var quickbar: Array = []
 
 
 func to_dict() -> Dictionary:
@@ -56,7 +58,7 @@ func to_dict() -> Dictionary:
 		"stamps": stamps, "ending": ending, "rng": rng_state, "runner": runner,
 		"combat": combat, "settings": settings,
 		"actions": actions, "action_pending": action_pending, "scheduled": scheduled, "encountered": encountered,
-		"exits": exits, "storage": storage, "collections": collections,
+		"exits": exits, "storage": storage, "collections": collections, "quickbar": quickbar,
 	}
 	if not waiting.is_empty():
 		out["waiting"] = waiting
@@ -113,6 +115,7 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.storage[k] = _ints(d.storage[k])
 	for k in d.get("collections", {}):
 		s.collections[k] = _ints(d.collections[k])
+	s.quickbar = d.get("quickbar", []).map(func(id): return str(id))
 	# JSON turns whole numbers into floats; restore them.
 	for k in s.values:
 		var v = s.values[k]

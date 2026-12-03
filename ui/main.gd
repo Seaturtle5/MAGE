@@ -138,6 +138,7 @@ var inv_selected := ""  ## the item shown in the inventory's detail pane
 var sheet_scroll: ScrollContainer  ## the character sheet's right column, for screenshots
 var inv_filter := "all"  ## the inventory tab
 var inv_bag_scroll: ScrollContainer
+var quickbars: Array = []  ## the quickbar rows alive: the one on the screen and the one in the inventory
 var help_selected := ""  ## the topic the Help screen shows
 var report_button: Button  ## Report a bug / Feedback, in the middle of the tool bar
 var debug_button: Button  ## Debug, on the tool bar while debug tools are on
@@ -435,7 +436,70 @@ func _build() -> void:
 	stage.clip_contents = true
 	body.add_child(stage)
 	body.add_child(_right_column())
+	root.add_child(_quickbar_band())
 	root.add_child(_nav_bar())
+
+
+## The quickbar on the screen, between the columns and the tool bar.
+func _quickbar_band() -> Control:
+	var band := PanelContainer.new()
+	band.add_theme_stylebox_override("panel", FsTheme.band(FsTheme.SURFACE, true))
+	var pad := _padded(22, 6)
+	band.add_child(pad)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	pad.add_child(row)
+	var tag := HBoxContainer.new()
+	tag.add_theme_constant_override("separation", 8)
+	tag.size_flags_vertical = SIZE_SHRINK_CENTER
+	tag.add_child(FsTheme.heading("Quickbar", 12, FsTheme.TEXT_FAINT))
+	tag.add_child(FsTheme.keycap("Shift+1–0"))
+	row.add_child(tag)
+	row.add_child(_new_quickbar(false))
+	return band
+
+
+## A quickbar row, in the inventory or on the screen. Rows are kept to refresh together.
+func _new_quickbar(in_overlay: bool) -> QuickbarView:
+	var view := QuickbarView.new()
+	view.icon_for = _item_icon
+	view.dim_when_busy = not in_overlay
+	view.activated.connect(func(slot: int): _quickbar_clicked(slot, in_overlay))
+	view.changed.connect(_refresh_quickbars)
+	quickbars = quickbars.filter(func(q): return is_instance_valid(q))
+	quickbars.append(view)
+	view.refresh(game, game != null and game.runner.status != "idle")
+	return view
+
+
+func _refresh_quickbars() -> void:
+	quickbars = quickbars.filter(func(q): return is_instance_valid(q))
+	var busy: bool = game != null and game.runner.status != "idle"
+	for q: QuickbarView in quickbars:
+		q.refresh(game, busy)
+
+
+## A click on a cell: in the inventory it shows the item, on the screen it uses it.
+func _quickbar_clicked(slot: int, in_overlay: bool) -> void:
+	var id := QuickbarSystem.item_at(game, slot)
+	if id == "":
+		return
+	if in_overlay:
+		_select_item(id)
+	else:
+		_quickbar_use(slot)
+
+
+## Does with a cell's item what the inventory's first button does (use, wear or wield, or take off).
+func _quickbar_use(slot: int) -> void:
+	if game == null or game.runner.status != "idle":
+		return
+	var id := QuickbarSystem.item_at(game, slot)
+	var action := QuickbarSystem.action_for(game, id) if id != "" else ""
+	if action == "":
+		return
+	_act(action, id)
+	_refresh_quickbars()
 
 
 func _status_bar() -> Control:
@@ -1438,6 +1502,7 @@ func _refresh_panels() -> void:
 		actions_box.add_child(FsTheme.label("Nothing to do here right now.", 15, FsTheme.TEXT_FAINT))
 	nav_panel.modulate.a = 0.45 if busy else 1.0
 	actions_panel.modulate.a = 0.45 if busy else 1.0
+	_refresh_quickbars()
 
 
 ## One exit: its direction as a tag, then where it leads.
@@ -1829,6 +1894,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if game == null or (title != null and title.visible):
 		return
+	var slot := QuickbarSystem.slot_of_key((event as InputEventKey).physical_keycode) if _shift_only(event) else -1
+	if slot >= 0:  # Shift+1 to Shift+0 use the quickbar's cells
+		_quickbar_use(slot)
+		get_viewport().set_input_as_handled()
+		return
 	if key == KEY_ESCAPE:
 		_open_pause()
 	elif key == KEY_F5:
@@ -1858,6 +1928,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_help()
 	elif key == KEY_F3 and _debug_tools():
 		_open_debug()
+
+
+func _shift_only(event: InputEvent) -> bool:
+	var k := event as InputEventKey
+	return k != null and k.shift_pressed and not (k.ctrl_pressed or k.alt_pressed or k.meta_pressed)
 
 
 # --- Overlays ---------------------------------------------------------------
@@ -1933,6 +2008,11 @@ func _open_inventory() -> void:
 	body.add_child(_bag_column(items))
 	body.add_child(FsTheme.rule_v())
 	body.add_child(_item_details(items))
+	# The quickbar sits in the footer, outside the scrolling part, so a tile can always be dragged to it.
+	var tag := FsTheme.heading("Quickbar", 12, FsTheme.TEXT_FAINT)
+	tag.size_flags_vertical = SIZE_SHRINK_CENTER
+	overlay_footer.add_child(tag)
+	overlay_footer.add_child(_new_quickbar(true))
 	if not items.is_empty():
 		var everything := Button.new()
 		everything.text = "Drop everything"
@@ -1943,9 +2023,7 @@ func _open_inventory() -> void:
 				everything.text = "Confirm: drop everything"
 				return
 			_inventory_act("drop_everything", ""))
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-		overlay_footer.add_child(spacer)
+		everything.size_flags_vertical = SIZE_SHRINK_CENTER
 		overlay_footer.add_child(everything)
 
 
@@ -2114,9 +2192,22 @@ func _bag_tile(grid: GridContainer, it: Dictionary) -> void:
 	var id: String = it.id
 	var b := _face_button(grid, face, func(): _select_item(id), false, 4, 4)
 	b.tooltip_text = str(it.name).capitalize()
+	b.set_drag_forwarding(_bag_drag.bind(b, id), Callable(), Callable())  # drag it onto an empty quickbar cell
 	if id == inv_selected:
 		b.add_theme_stylebox_override("normal", _selected_box())
 		b.add_theme_stylebox_override("hover", _selected_box())
+
+
+## A bag tile picked up: what the quickbar's cells take.
+func _bag_drag(_at: Vector2, tile: Control, id: String) -> Variant:
+	var holder := Control.new()
+	var icon := _item_icon(id, QuickbarView.ICON)
+	icon.size = Vector2(QuickbarView.ICON, QuickbarView.ICON)
+	icon.position = -icon.size / 2.0
+	icon.modulate.a = 0.85
+	holder.add_child(icon)
+	tile.set_drag_preview(holder)
+	return QuickbarView.drag_data(id)
 
 
 func _item_details(items: Array) -> Control:
@@ -2989,7 +3080,7 @@ func _open_settings() -> void:
 		1 if _debug_tools() else 0,
 		func(i: int): _set_debug_tools(i == 1)))
 	box.add_child(FsTheme.section("Keys"))
-	box.add_child(FsTheme.label("1–9 choose · Space or Enter continue · I inventory · J journal · M map · C character · L log · F5 quicksave · F9 quickload · Esc menu", 15, FsTheme.TEXT_DIM))
+	box.add_child(FsTheme.label("1–9 choose · Space or Enter continue · Shift+1–0 quickbar · I inventory · J journal · M map · C character · L log · F5 quicksave · F9 quickload · Esc menu", 15, FsTheme.TEXT_DIM))
 
 
 # --- Debug tools ---------------------------------------------------------------
