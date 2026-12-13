@@ -132,6 +132,7 @@ var title: TitleScreen
 var game_root: Control  ## the in-game screen, hidden while the title shows
 var last_autosave_turn := -1
 var new_game: NewGameScreen  ## the new-game screen while it is open
+var keyboard: KeyboardRoom  ## on a phone: the interface keeps its size while the on-screen keyboard is open
 var overlay_scroll: ScrollContainer
 var overlay_footer: HBoxContainer  ## buttons below an overlay's scrolling content
 var inv_selected := ""  ## the item shown in the inventory's detail pane
@@ -187,6 +188,8 @@ func _ready() -> void:
 	FsTheme.use_palette(bool(prefs.get_value("display", "light", false)))
 	theme = FsTheme.build()
 	TouchScroll.watch(get_tree())  # a finger drag scrolls lists, also from a button
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		_watch_keyboard()
 	_build()
 	db = ContentDB.new()
 	db.check_only = launch.check_only
@@ -3129,13 +3132,58 @@ func _rebuild_ui(reopen_settings: bool = false) -> void:
 
 
 func _apply_display_prefs() -> void:
-	get_window().content_scale_factor = float(prefs.get_value("display", "ui_scale", 1.0))
+	get_window().content_scale_factor = float(prefs.get_value("display", "ui_scale", 1.0)) * (keyboard.scale if keyboard != null else 1.0)
+	if keyboard != null and not keyboard.open:
+		keyboard.full_view = get_viewport_rect().size  # the size the interface keeps when the keyboard opens
 	var full: bool = prefs.get_value("display", "fullscreen", false)
 	var mode_now := DisplayServer.window_get_mode()
 	if full and mode_now != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif not full and mode_now == DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Phones: the on-screen keyboard makes the window shorter. The interface then
+## keeps its size and layout, and slides up to keep the field typed in above the
+## keyboard, instead of shrinking to fit (KeyboardRoom).
+func _watch_keyboard() -> void:
+	if keyboard != null:
+		return
+	keyboard = KeyboardRoom.new(Vector2(float(ProjectSettings.get_setting("display/window/size/viewport_width")),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height"))))
+	grow_vertical = GROW_DIRECTION_END  # kept taller than the window, the interface stays put at the top
+	get_window().size_changed.connect(_on_window_resized)
+	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: _slide_to_focus())
+	_on_window_resized()
+
+
+func _on_window_resized() -> void:
+	keyboard.resized(get_window().size)
+	get_window().content_scale_factor = float(prefs.get_value("display", "ui_scale", 1.0)) * keyboard.scale
+	if keyboard.open:
+		custom_minimum_size = keyboard.full_view  # the layout stays as it was; its foot lies behind the keyboard
+		_slide_when_laid_out()
+	else:
+		custom_minimum_size = Vector2.ZERO
+		keyboard.full_view = get_viewport_rect().size
+		get_viewport().canvas_transform = Transform2D.IDENTITY
+
+
+## Slides once the interface has been laid out again for the new window.
+func _slide_when_laid_out() -> void:
+	await get_tree().process_frame
+	_slide_to_focus()
+
+
+## Slides the interface up just enough to show the text field being typed in.
+func _slide_to_focus() -> void:
+	if keyboard == null or not keyboard.open:
+		return
+	var field := get_viewport().gui_get_focus_owner()
+	var slide := 0.0
+	if field is LineEdit or field is TextEdit:
+		slide = keyboard.slide_for(field.get_global_rect(), get_viewport_rect().size.y)
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(0.0, -slide))
 
 
 ## Content filters and levels, as on the new-game screen and in Settings.
@@ -4026,6 +4074,22 @@ func _take_screenshot() -> void:
 			"theme":
 				# "theme light" / "theme dark", as the sun and moon on the main menu.
 				_set_theme(arg == "light")
+			"keyboard":
+				# "keyboard 500": the window as a phone's while its on-screen keyboard is open
+				# (500 pixels tall, the same width); "keyboard off" closes it again.
+				_watch_keyboard()
+				var window := get_window()
+				window.size = keyboard.full_window if arg == "off" else Vector2i(window.size.x, int(arg))
+				for _i in 3:
+					await get_tree().process_frame
+			"focus":
+				# "focus": the first text field on screen takes the focus, as when it is touched.
+				for field in find_children("*", "LineEdit", true, false) + find_children("*", "TextEdit", true, false):
+					if (field as Control).is_visible_in_tree():
+						(field as Control).grab_focus()
+						break
+				for _i in 2:
+					await get_tree().process_frame
 			"scroll":
 				# "scroll end" shows the bottom of the open overlay.
 				if arg == "sheet" and is_instance_valid(sheet_scroll):

@@ -4,10 +4,14 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+**New**
+- Screenshot steps `keyboard N` (the window as a phone's with the on-screen keyboard open, N pixels tall; `keyboard off` closes it) and `focus` (the first text field on screen takes the focus).
+
 **Fixed**
 - On a touch screen, dragging a finger scrolls a list or the story text also when the drag starts on a button or on text, and no longer presses the button it began on; a tap may move a little without turning into a scroll.
 - The New game, Report a bug and Debug windows no longer close when the player touches or clicks beside them (their Close button still does), so what was chosen or typed there is not lost.
 - A choice on a step of the New game window keeps the step and its feat lists where they were scrolled, instead of going back to the top.
+- On a phone the interface no longer shrinks while the on-screen keyboard is open: it keeps its size, and the screen slides up so the field being typed in stays above the keyboard.
 
 ## 1.0.3.2 (2026-12-01)
 
