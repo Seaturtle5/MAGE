@@ -46,6 +46,7 @@ var _sheet: VBoxContainer
 var _back: Button
 var _next: Button
 var _cards: Array = []  ## the cards on this step, for the number keys
+var _feat_lists := {}  ## each feat group's list on the feats step, to keep where it was scrolled
 
 
 func _init(g: Game, content_panel: Callable, content_summary: Callable, pack_image: Callable) -> void:
@@ -188,6 +189,7 @@ func _go(index: int) -> void:
 		_page.remove_child(c)
 		c.queue_free()
 	_cards.clear()
+	_feat_lists.clear()
 	var step: Dictionary = _steps[_step]
 	match step.kind:
 		"origin":
@@ -210,6 +212,30 @@ func _go(index: int) -> void:
 		_next.text = "Begin" + ("  —  " + _scenario_name(_scenario) if _scenarios.size() > 1 else "")
 	_page_scroll.scroll_vertical = 0
 	_update_sheet()
+
+
+## Builds this step again after a choice on it, staying where the player was:
+## the page and each feat list keep their scroll instead of going back to the top.
+func _refresh_step() -> void:
+	var page_at := _page_scroll.scroll_vertical
+	var lists := {}
+	for key: String in _feat_lists:
+		lists[key] = (_feat_lists[key] as ScrollContainer).scroll_vertical
+	_go(_step)
+	_page_scroll.scroll_vertical = page_at
+	for key: String in lists:
+		if _feat_lists.has(key):
+			(_feat_lists[key] as ScrollContainer).scroll_vertical = lists[key]
+	# The new lists have their length once laid out, at the end of this frame.
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_page_scroll.scroll_vertical = page_at
+	for key: String in lists:
+		if _feat_lists.has(key):
+			(_feat_lists[key] as ScrollContainer).scroll_vertical = lists[key]
 
 
 # --- Step bar ---------------------------------------------------------------
@@ -260,7 +286,7 @@ func _build_origin() -> void:
 		var card := _card(grid, _scenario_name(id), desc, id == _scenario, true, _scenario_image(id))
 		card.pressed.connect(func():
 			_scenario = id
-			_go(_step))
+			_refresh_step())
 
 
 func _build_identity() -> void:
@@ -288,7 +314,7 @@ func _build_identity() -> void:
 		var chip := _chip(row, PRONOUNS[i][1], i == _pronoun)
 		chip.pressed.connect(func():
 			_pronoun = i
-			_go(_step))
+			_refresh_step())
 		_cards.append(chip)
 
 
@@ -301,7 +327,7 @@ func _build_question(q: Dictionary) -> void:
 			int(_answers[q.id]) == i, bool(o.enabled))
 		card.pressed.connect(func():
 			_answers[q.id] = i
-			_go(_step))
+			_refresh_step())
 
 
 func _build_details(qs: Array) -> void:
@@ -328,7 +354,7 @@ func _build_details(qs: Array) -> void:
 			var chip := _chip(chips, str(q.options[i].label), i == chosen, bool(q.options[i].enabled))
 			chip.pressed.connect(func():
 				_answers[q.id] = i
-				_go(_step))
+				_refresh_step())
 
 
 func _build_feats() -> void:
@@ -352,7 +378,7 @@ func _build_feats() -> void:
 		dice.add_theme_font_size_override("font_size", 14)
 		dice.pressed.connect(func():
 			_answers[key] = f.feats[randi() % f.feats.size()].id
-			_go(_step))
+			_refresh_step())
 		head.add_child(dice)
 		col.add_child(head)
 		var picked: Dictionary = f.feats.filter(func(x): return x.id == _answers[key]).front()
@@ -364,6 +390,7 @@ func _build_feats() -> void:
 		list_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 		list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		col.add_child(list_scroll)
+		_feat_lists[key] = list_scroll
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -377,7 +404,7 @@ func _build_feats() -> void:
 			chip.tooltip_text = str(x.description)
 			chip.pressed.connect(func():
 				_answers[key] = x.id
-				_go(_step))
+				_refresh_step())
 
 
 func _build_challenge() -> void:
@@ -392,7 +419,7 @@ func _build_challenge() -> void:
 					_modes.erase(m.id)
 				else:
 					_modes.append(m.id)
-				_go(_step))
+				_refresh_step())
 	_page.add_child(_spacer(6))
 	_page.add_child(FsTheme.section("Content"))
 	var summary := FsTheme.label(str(_content_summary.call()), 15, FsTheme.TEXT_DIM)
@@ -417,7 +444,7 @@ func _build_challenge() -> void:
 ## Chooses the folder of export files to import after the start ("" for none).
 func set_import_folder(dir: String) -> void:
 	import_folder = dir
-	_go(_step)
+	_refresh_step()
 
 
 # --- The character sheet -----------------------------------------------------

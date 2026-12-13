@@ -186,6 +186,7 @@ func _ready() -> void:
 		store = SaveStore.new("user://screenshot_saves")
 	FsTheme.use_palette(bool(prefs.get_value("display", "light", false)))
 	theme = FsTheme.build()
+	TouchScroll.watch(get_tree())  # a finger drag scrolls lists, also from a button
 	_build()
 	db = ContentDB.new()
 	db.check_only = launch.check_only
@@ -1862,7 +1863,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Overlays ---------------------------------------------------------------
 
-func _open_overlay(heading: String, closable: bool = true, size: Vector2 = Vector2(900, 600)) -> VBoxContainer:
+## A window over the game. A touch or click beside it closes it, unless
+## `outside_closes` is false (a window holding what the player has typed or chosen).
+func _open_overlay(heading: String, closable: bool = true, size: Vector2 = Vector2(900, 600),
+		outside_closes: bool = true) -> VBoxContainer:
 	_close_overlay()
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -1870,7 +1874,8 @@ func _open_overlay(heading: String, closable: bool = true, size: Vector2 = Vecto
 	var dim := ColorRect.new()
 	dim.color = Color(FsTheme.BG, 0.72)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _close_overlay())
+	if outside_closes:
+		dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _close_overlay())
 	overlay.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -2928,7 +2933,7 @@ func _open_new_game() -> void:
 	var brand := db.branding()
 	if str(brand.get("title", "")) != "":
 		heading = "New game  ·  " + str(brand.title)
-	var box := _open_overlay(heading, true, Vector2(minf(1280, view.x - 60), minf(800, view.y - 50)))
+	var box := _open_overlay(heading, true, Vector2(minf(1280, view.x - 60), minf(800, view.y - 50)), false)
 	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	overlay_footer.visible = false
 	box.size_flags_vertical = SIZE_EXPAND_FILL
@@ -3022,7 +3027,7 @@ func _open_debug() -> DebugView:
 	if not _debug_tools() or game == null or not game.settings.started or game.state.ending != "":
 		return null
 	var view := get_viewport_rect().size
-	var box := _open_overlay("Debug", true, Vector2(minf(1280, view.x - 60), minf(800, view.y - 60)))
+	var box := _open_overlay("Debug", true, Vector2(minf(1280, view.x - 60), minf(800, view.y - 60)), false)
 	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.size_flags_vertical = SIZE_EXPAND_FILL
@@ -3879,7 +3884,7 @@ func _open_credits() -> void:
 ## it, to its `feedback receiver:`.
 func _open_report() -> ReportView:
 	var view := get_viewport_rect().size
-	var box := _open_overlay("Report a bug", true, Vector2(minf(860, view.x - 60), minf(760, view.y - 60)))
+	var box := _open_overlay("Report a bug", true, Vector2(minf(860, view.x - 60), minf(760, view.y - 60)), false)
 	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var report := ReportView.new()
 	report.size_flags_vertical = SIZE_EXPAND_FILL
