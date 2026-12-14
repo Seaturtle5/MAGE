@@ -24,6 +24,7 @@ var compact := false
 var background: Texture2D  ## the region's image, if any
 var current_point := Vector2.ZERO  ## where the player's place was last drawn
 var _hit: Array = []  ## [Rect2, id]
+var _pressed_place := ""  ## the place the pointer went down on
 var _names: Array = []  ## [centre, radius, name] of every drawn place, for tooltips
 
 
@@ -242,9 +243,28 @@ func _draw_background() -> void:
 		y += step
 
 
+## A place is chosen when the press on it is let go, so that a finger put
+## down on a place can still drag a large map along.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for h in _hit:
-			if h[0].grow(6).has_point(event.position):
-				place_clicked.emit(h[1])
-				return
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var at := _place_at(event.position)
+	if event.pressed:
+		_pressed_place = at
+	else:
+		var chosen := _pressed_place
+		_pressed_place = ""
+		if chosen != "" and chosen == at:
+			place_clicked.emit(chosen)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCROLL_BEGIN:
+		_pressed_place = ""  # the map is being dragged: no place is chosen
+
+
+func _place_at(point: Vector2) -> String:
+	for h in _hit:
+		if h[0].grow(6).has_point(point):
+			return str(h[1])
+	return ""

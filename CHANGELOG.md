@@ -8,7 +8,10 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - Screenshot steps `keyboard N` (the window as a phone's with the on-screen keyboard open, N pixels tall; `keyboard off` closes it) and `focus` (the first text field on screen takes the focus).
 
 **Fixed**
-- On a touch screen, dragging a finger scrolls a list or the story text also when the drag starts on a button or on text, and no longer presses the button it began on; a tap may move a little without turning into a scroll.
+- On a touch screen, dragging a finger scrolls a list or the story text wherever the drag starts (on a button, on text, on a panel or a card; only a text field keeps the drag to itself), and no longer presses the button it began on or selects the text.
+- On a touch screen a tap may move a little without turning into a scroll: the same distance on the glass on every screen, whatever its sharpness and the interface's size.
+- On a touch screen a large map can be dragged with a finger. A place on the map is chosen when the press on it is let go (also with a mouse), not when it begins.
+- On a touch screen a drop-down list inside a scrolled window opens when the finger lifts, so a drag that starts on it scrolls the window.
 - The New game, Report a bug and Debug windows no longer close when the player touches or clicks beside them (their Close button still does), so what was chosen or typed there is not lost.
 - A choice on a step of the New game window keeps the step and its feat lists where they were scrolled, instead of going back to the top.
 - On a phone the interface no longer shrinks while the on-screen keyboard is open: it keeps its size, and the screen slides up so the field being typed in stays above the keyboard.
