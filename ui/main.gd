@@ -140,6 +140,7 @@ var sheet_scroll: ScrollContainer  ## the character sheet's right column, for sc
 var inv_filter := "all"  ## the inventory tab
 var inv_bag_scroll: ScrollContainer
 var quickbars: Array = []  ## the quickbar rows alive: the one on the screen and the one in the inventory
+var quickbar_band: Control  ## the band on the screen that holds the quickbar
 var help_selected := ""  ## the topic the Help screen shows
 var report_button: Button  ## Report a bug / Feedback, in the middle of the tool bar
 var debug_button: Button  ## Debug, on the tool bar while debug tools are on
@@ -460,7 +461,15 @@ func _quickbar_band() -> Control:
 	tag.add_child(FsTheme.keycap("Shift+1–0"))
 	row.add_child(tag)
 	row.add_child(_new_quickbar(false))
+	quickbar_band = band
+	band.visible = _quickbar_shown()
 	return band
+
+
+## Whether the quickbar is on screen: the game has items, and the player has
+## not hidden the bar in Settings.
+func _quickbar_shown() -> bool:
+	return game != null and QuickbarSystem.available(game) and bool(prefs.get_value("display", "quickbar", true))
 
 
 ## A quickbar row, in the inventory or on the screen. Rows are kept to refresh together.
@@ -469,6 +478,11 @@ func _new_quickbar(in_overlay: bool) -> QuickbarView:
 	view.icon_for = _item_icon
 	view.dim_when_busy = not in_overlay
 	view.activated.connect(func(slot: int): _quickbar_clicked(slot, in_overlay))
+	if in_overlay:
+		# In the inventory an empty cell takes the item that is shown (the way in without dragging).
+		view.empty_clicked.connect(func(slot: int):
+			if QuickbarSystem.assign(game, slot, inv_selected):
+				_refresh_quickbars())
 	view.changed.connect(_refresh_quickbars)
 	quickbars = quickbars.filter(func(q): return is_instance_valid(q))
 	quickbars.append(view)
@@ -479,11 +493,13 @@ func _new_quickbar(in_overlay: bool) -> QuickbarView:
 func _refresh_quickbars() -> void:
 	quickbars = quickbars.filter(func(q): return is_instance_valid(q))
 	var busy: bool = game != null and game.runner.status != "idle"
+	if quickbar_band != null:
+		quickbar_band.visible = _quickbar_shown()
 	for q: QuickbarView in quickbars:
 		q.refresh(game, busy)
 
 
-## A click on a cell: in the inventory it shows the item, on the screen it uses it.
+## A click on a cell with a carried item: in the inventory it shows the item, on the screen it uses it.
 func _quickbar_clicked(slot: int, in_overlay: bool) -> void:
 	var id := QuickbarSystem.item_at(game, slot)
 	if id == "":
@@ -496,14 +512,13 @@ func _quickbar_clicked(slot: int, in_overlay: bool) -> void:
 
 ## Does with a cell's item what the inventory's first button does (use, wear or wield, or take off).
 func _quickbar_use(slot: int) -> void:
-	if game == null or game.runner.status != "idle":
+	if game == null or game.runner.status != "idle" or not _quickbar_shown():
 		return
 	var id := QuickbarSystem.item_at(game, slot)
 	var action := QuickbarSystem.action_for(game, id) if id != "" else ""
 	if action == "":
 		return
-	_act(action, id)
-	_refresh_quickbars()
+	_act(action, id)  # draws the panels again, and the bar with them
 
 
 func _status_bar() -> Control:
@@ -1898,7 +1913,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if game == null or (title != null and title.visible):
 		return
-	var slot := QuickbarSystem.slot_of_key((event as InputEventKey).physical_keycode) if _shift_only(event) else -1
+	var slot := QuickbarView.slot_of_key((event as InputEventKey).physical_keycode) if _shift_only(event) else -1
 	if slot >= 0:  # Shift+1 to Shift+0 use the quickbar's cells
 		_quickbar_use(slot)
 		get_viewport().set_input_as_handled()
@@ -2017,10 +2032,15 @@ func _open_inventory() -> void:
 	body.add_child(FsTheme.rule_v())
 	body.add_child(_item_details(items))
 	# The quickbar sits in the footer, outside the scrolling part, so a tile can always be dragged to it.
-	var tag := FsTheme.heading("Quickbar", 12, FsTheme.TEXT_FAINT)
-	tag.size_flags_vertical = SIZE_SHRINK_CENTER
-	overlay_footer.add_child(tag)
-	overlay_footer.add_child(_new_quickbar(true))
+	if _quickbar_shown():
+		var tag := FsTheme.heading("Quickbar", 12, FsTheme.TEXT_FAINT)
+		tag.size_flags_vertical = SIZE_SHRINK_CENTER
+		overlay_footer.add_child(tag)
+		overlay_footer.add_child(_new_quickbar(true))
+	else:
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+		overlay_footer.add_child(spacer)
 	if not items.is_empty():
 		var everything := Button.new()
 		everything.text = "Drop everything"
@@ -2200,7 +2220,10 @@ func _bag_tile(grid: GridContainer, it: Dictionary) -> void:
 	var id: String = it.id
 	var b := _face_button(grid, face, func(): _select_item(id), false, 4, 4)
 	b.tooltip_text = str(it.name).capitalize()
-	b.set_drag_forwarding(_bag_drag.bind(b, id), Callable(), Callable())  # drag it onto an empty quickbar cell
+	if _quickbar_shown() and not DisplayServer.is_touchscreen_available():
+		# Drag it onto an empty quickbar cell. Under a finger a drag scrolls the bag
+		# instead: there the item shown goes into the empty cell that is tapped.
+		b.set_drag_forwarding(_bag_drag.bind(b, id), Callable(), Callable())
 	if id == inv_selected:
 		b.add_theme_stylebox_override("normal", _selected_box())
 		b.add_theme_stylebox_override("hover", _selected_box())
@@ -2208,13 +2231,7 @@ func _bag_tile(grid: GridContainer, it: Dictionary) -> void:
 
 ## A bag tile picked up: what the quickbar's cells take.
 func _bag_drag(_at: Vector2, tile: Control, id: String) -> Variant:
-	var holder := Control.new()
-	var icon := _item_icon(id, QuickbarView.ICON)
-	icon.size = Vector2(QuickbarView.ICON, QuickbarView.ICON)
-	icon.position = -icon.size / 2.0
-	icon.modulate.a = 0.85
-	holder.add_child(icon)
-	tile.set_drag_preview(holder)
+	tile.set_drag_preview(QuickbarView.drag_preview(_item_icon(id, QuickbarView.ICON)))
 	return QuickbarView.drag_data(id)
 
 
@@ -3056,6 +3073,12 @@ func _open_settings() -> void:
 	box.add_child(_choice_row("Interface size", "Text and controls grow with the window; this scales them further.", scales,
 		maxi(0, UI_SCALES.find(float(prefs.get_value("display", "ui_scale", 1.0)))),
 		func(i: int): _set_pref("ui_scale", UI_SCALES[i])))
+	if game == null or QuickbarSystem.available(game):
+		box.add_child(_choice_row("Quickbar", "Ten cells above the tool bar for the items you use most. Shift+1 to Shift+0 use them.", ["Shown", "Hidden"],
+			0 if bool(prefs.get_value("display", "quickbar", true)) else 1,
+			func(i: int):
+				_set_pref("quickbar", i == 0)
+				_refresh_quickbars()))
 	box.add_child(_choice_row("Pictures", "Whether the game shows its pictures of places, people, creatures and items.", ["Shown", "Hidden"],
 		0 if bool(prefs.get_value("display", "pictures", true)) else 1,
 		func(i: int):
@@ -4271,6 +4294,10 @@ func _take_screenshot() -> void:
 			"note":
 				# "note Bob owes me soap": a note written in the journal, as in its text box.
 				NotesSystem.write(game, arg)
+			"quickbar":
+				# "quickbar 3 pocketknife": the carried item goes into the quickbar's third cell.
+				if game != null and QuickbarSystem.assign(game, int(arg.get_slice(" ", 0)) - 1, arg.get_slice(" ", 1)):
+					_refresh_quickbars()
 			"select":
 				# "select pocketknife": the item the inventory shows (open it after).
 				inv_selected = arg

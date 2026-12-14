@@ -2293,15 +2293,15 @@ func inventory_list() -> Array:
 	var out: Array = []
 	var order := ["equipment", "armaments", "consumables", "other"]
 	for id in state.inventory:
-		var d := content.get_def("item", id)
+		var usable := ItemSystem.usable(self, id)
 		var wearable := ItemSystem.is_wearable(self, id)
 		var weapon := ItemSystem.is_weapon(self, id)
 		var consumed := content.typed_value("item", id, "consumed", "yes") != "no"
-		var section := "equipment" if wearable else "armaments" if weapon else "consumables" if consumed and d != null and (d.fields.has("use") or d.fields.has("use action")) else "other"
+		var section := "equipment" if wearable else "armaments" if weapon else "consumables" if consumed and usable else "other"
 		out.append({"id": id, "name": content.typed_value("item", id, "name", id), "count": int(state.inventory[id]),
 			"category": content.typed_value("item", id, "category", "other"), "section": section,
 			"description": item_description(id),
-			"usable": d != null and (d.fields.has("use") or d.fields.has("use action")), "weight": int(content.typed_value("item", id, "weight", "0")),
+			"usable": usable, "weight": int(content.typed_value("item", id, "weight", "0")),
 			"worn_by_use": ItemSystem.worn_by_use(self, id),  # its Wear and Take off are its use
 			"wearable": wearable, "worn": id in state.equipped, "weapon": weapon, "wielded": state.wielded == id,
 			"cursed": ItemSystem.gear(self, id, "cursed", "no") == "yes",

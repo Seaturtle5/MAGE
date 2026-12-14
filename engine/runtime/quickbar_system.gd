@@ -1,16 +1,20 @@
 class_name QuickbarSystem
 extends RefCounted
-## The quickbar: cells that point at carried items, for using them quickly.
+## The quickbar: cells that point at items, for using them quickly.
 ##
 ## A cell holds an item's ID and nothing else, so its name, picture, count and
-## what using it does always come from the inventory. A cell whose item is no
-## longer carried empties itself (`prune`). The cells are saved with the game
-## (`GameState.quickbar`) and numbered from 0; the first ten answer to
-## Shift+1 to Shift+9 and Shift+0.
+## what using it does always come from the inventory. A cell keeps its item
+## when the last one is used up or put away: it waits, doing nothing, until
+## the player carries the item again. The cells are saved with the game
+## (`GameState.quickbar`) and numbered from 0.
 
-## How many cells the bar has. Any number works; only the first ten have a key.
+## How many cells the bar has.
 const SLOTS := 10
-const KEYED := 10
+
+
+## Whether the game has a use for the bar at all: a game without items has none.
+static func available(game) -> bool:
+	return not game.content.all_of("item").is_empty()
 
 
 ## An item the player carries and the content knows.
@@ -27,23 +31,13 @@ static func _fit(game) -> Array:
 	return bar
 
 
-## The item in a cell, "" when it is empty.
+## The item in a cell, "" when it is empty. An item the content no longer has
+## (its pack was taken out) counts as none.
 static func item_at(game, slot: int) -> String:
 	if slot < 0 or slot >= SLOTS:
 		return ""
-	return str(_fit(game)[slot])
-
-
-## Empties the cells whose item is gone. Returns whether any changed.
-static func prune(game) -> bool:
-	var bar := _fit(game)
-	var changed := false
-	for i in SLOTS:
-		var id := str(bar[i])
-		if id != "" and not carried(game, id):
-			bar[i] = ""
-			changed = true
-	return changed
+	var id := str(_fit(game)[slot])
+	return id if game.content.has(id, "item") else ""
 
 
 ## Puts a carried item into a cell. An item sits in one cell only, so one
@@ -76,32 +70,21 @@ static func move(game, from: int, to: int) -> bool:
 
 
 ## What a cell does with its item: the first button the inventory offers for it
-## (Use; else Wear or Take off; else Wield or Put away). "" when there is none.
+## (Use; else Wear or Take off; else Wield or Put away). "" when there is
+## nothing to do: the item is not carried, has no such button, or is cursed
+## gear that cannot come off and has no `cursed text:` to say so (the button
+## the inventory greys out).
 static func action_for(game, id: String) -> String:
 	if not carried(game, id):
 		return ""
-	var d: FscParser.Definition = game.content.get_def("item", id)
-	var usable: bool = d != null and (d.fields.has("use") or d.fields.has("use action"))
-	if usable and not ItemSystem.worn_by_use(game, id):
+	if ItemSystem.usable(game, id) and not ItemSystem.worn_by_use(game, id):
 		return "use"
 	if ItemSystem.is_wearable(game, id):
-		return "remove" if id in game.state.equipped else "wear"
+		if id not in game.state.equipped:
+			return "wear"
+		var stuck: bool = WorldSystem.cursed(game, id) and not WorldSystem.has_cursed_text(game, id) \
+			and not ItemSystem.worn_by_use(game, id)
+		return "" if stuck else "remove"
 	if ItemSystem.is_weapon(game, id):
 		return "unwield" if game.state.wielded == id else "wield"
 	return ""
-
-
-## The key's name on a cell ("1" to "9", then "0"); "" for a cell without one.
-static func key_name(slot: int) -> String:
-	return str((slot + 1) % 10) if slot >= 0 and slot < KEYED else ""
-
-
-## The cell a top-row number key stands for, -1 for any other key. Takes the
-## physical key, so it is the same one on every keyboard layout.
-static func slot_of_key(physical_keycode: int) -> int:
-	var slot := -1
-	if physical_keycode >= KEY_1 and physical_keycode <= KEY_9:
-		slot = physical_keycode - KEY_1
-	elif physical_keycode == KEY_0:
-		slot = 9
-	return slot if slot < SLOTS else -1

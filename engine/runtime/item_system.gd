@@ -57,6 +57,12 @@ static func arm(game, id: String, key: String, default: String = "") -> String:
 	return str(sub(game, id, "weapon").get(key, default))
 
 
+## Whether the item can be used: it has a `use:` script or a `use action:`.
+static func usable(game, id: String) -> bool:
+	var d: FscParser.Definition = game.content.get_def("item", id)
+	return d != null and (d.fields.has("use") or d.fields.has("use action"))
+
+
 static func is_wearable(game, id: String) -> bool:
 	var d: FscParser.Definition = game.content.get_def("item", id)
 	return d != null and d.fields.has("equipment")
