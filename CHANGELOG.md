@@ -5,6 +5,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 ## Next version (not built yet)
 
 **New**
+- A guide for writers, `docs/writing-content.md`: how a content file is built, the lines of a story, what a choice can carry, every bracket tag for text, the conditions and the actions, each checked against the engine.
 - A quickbar of ten cells on the screen and in the inventory: drag an item from the bag onto an empty cell (or, with the item shown in the inventory, click an empty cell), drag cells to reorder them, drag a cell off the bar or right-click it to empty it. Shift+1 to Shift+0 (or a click) uses the cell's item: Use, else Wear or Take off, else Wield or Put away. Saved with the game.
 - A quickbar cell keeps its item when the last one is used up or put away: it is greyed and does nothing until the item is carried again.
 - The quickbar is hidden in a game without items, and Settings can hide it (Quickbar: Shown or Hidden).

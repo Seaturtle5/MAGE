@@ -52,4 +52,4 @@ Add folders after `--` to check packs somewhere else. The game also refuses to s
 | `settings/settings.fsc` | Content settings: filters (with genders, for creature variants), a tag, a level, and two feats |
 | `template.fsc` | Copy-ready templates of the common definitions |
 
-The full content format is described in the engine's documentation. When something in this pack doesn't do what you expect, the validator's message is the best place to start.
+Everything a writer can use (the lines of a story, the options of a choice, the bracket tags in text, the conditions and the actions) is listed in [Writing content by hand](../../docs/writing-content.md). When something in this pack doesn't do what you expect, the validator's message is the best place to start.
