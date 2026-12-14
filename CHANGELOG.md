@@ -5,6 +5,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 ## Next version (not built yet)
 
 **New**
+- A quickbar of ten cells on the screen and in the inventory: drag an item from the bag onto an empty cell, drag cells to reorder them, right-click to empty one. Shift+1 to Shift+0 (or a click) uses the cell's item: Use, else Wear or Take off, else Wield or Put away. Saved with the game; a cell empties when its item is no longer carried.
 - Screenshot steps `keyboard N` (the window as a phone's with the on-screen keyboard open, N pixels tall; `keyboard off` closes it) and `focus` (the first text field on screen takes the focus).
 
 **Fixed**
