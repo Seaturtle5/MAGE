@@ -21,7 +21,14 @@ const NEAR := Vector2(3, 2)
 
 var data: Dictionary = {}
 var compact := false
-var background: Texture2D  ## the region's image, if any
+## The region's image, if any. One that is still being fetched draws itself when it has arrived.
+var background: Texture2D:
+	set(value):
+		if background != null and background.changed.is_connected(queue_redraw):
+			background.changed.disconnect(queue_redraw)
+		background = value
+		if background != null:
+			background.changed.connect(queue_redraw)
 var current_point := Vector2.ZERO  ## where the player's place was last drawn
 var _hit: Array = []  ## [Rect2, id]
 var _pressed_place := ""  ## the place the pointer went down on

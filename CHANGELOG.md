@@ -11,9 +11,13 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - A quickbar cell keeps its item when the last one is used up or put away: it is greyed and does nothing until the item is carried again.
 - The quickbar is hidden in a game without items, and Settings can hide it (Quickbar: Shown or Hidden).
 - Screenshot step `quickbar N ITEM` (the carried item goes into the quickbar's Nth cell).
+- In a browser the game fetches only the start of its content file when the page opens (all text, and the pictures of the loading screen and the main menu) and each other picture by itself when it is first shown. A game of 59 packs: 17 MB at the start in place of 408 MB. Nothing is added to the build or the upload: the game asks the web host for parts of the same `content.mage`. From a host that cannot send parts of a file the whole file is fetched, as before.
+- A content file is written with all text first, then the pictures shown before the game is played, then the other pictures. Content files built before still play everywhere; in a browser they are fetched whole.
 - Screenshot steps `keyboard N` (the window as a phone's with the on-screen keyboard open, N pixels tall; `keyboard off` closes it) and `focus` (the first text field on screen takes the focus).
 
 **Fixed**
+- A built game shows its loading animation: the picture was looked for on the disk and not in the content file.
+- In a browser the content file downloads as fast as the line allows; before, it came in at a few megabytes a second at most, and slower in a slow tab.
 - On a touch screen, dragging a finger scrolls a list or the story text wherever the drag starts (on a button, on text, on a panel or a card; only a text field keeps the drag to itself), and no longer presses the button it began on or selects the text.
 - On a touch screen a tap may move a little without turning into a scroll: the same distance on the glass on every screen, whatever its sharpness and the interface's size.
 - On a touch screen a large map can be dragged with a finger. A place on the map is chosen when the press on it is let go (also with a mouse), not when it begins.

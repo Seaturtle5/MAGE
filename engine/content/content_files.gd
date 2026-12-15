@@ -22,6 +22,12 @@ static func use(file_path: String) -> String:
 	return ""
 
 
+## Takes an opened content file into use (one opened in parts, as a game in a
+## browser has it).
+static func use_file(file: MageFile) -> void:
+	_built = file
+
+
 ## Stops using the content file.
 static func close() -> void:
 	_built = null
@@ -44,6 +50,12 @@ static func file_exists(path: String) -> bool:
 	if is_built(path):
 		return _built != null and _built.has(_inside(path))
 	return FileAccess.file_exists(path)
+
+
+## Whether a file is the game's and its bytes are not here yet: of a content
+## file opened in parts, a picture is fetched when it is first shown.
+static func waits(path: String) -> bool:
+	return is_built(path) and _built != null and _built.has(_inside(path)) and not _built.here(_inside(path))
 
 
 static func dir_exists(path: String) -> bool:
@@ -91,12 +103,17 @@ static func text(path: String) -> String:
 static func image(path: String) -> Image:
 	if not is_built(path):
 		return Image.load_from_file(path) if FileAccess.file_exists(path) else null
-	var data := bytes(path)
+	return image_from(bytes(path), path)
+
+
+## A picture file's bytes as an image, read as its name says (png, jpg, webp);
+## null when they are no such picture.
+static func image_from(data: PackedByteArray, name: String) -> Image:
 	if data.is_empty():
 		return null
 	var img := Image.new()
 	var result := ERR_FILE_UNRECOGNIZED
-	match path.get_extension().to_lower():
+	match name.get_extension().to_lower():
 		"png":
 			result = img.load_png_from_buffer(data)
 		"jpg", "jpeg":

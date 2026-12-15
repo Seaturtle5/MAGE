@@ -217,7 +217,7 @@ On macOS the content file lies inside the app, in `Contents/Resources`. The app'
 
 On Android the content file lies among the app's own files (`assets/content.mage` in the package). A package with a file added must be signed again, with a key the game's maker keeps (the MAGE editor does both).
 
-For the web, the game is the engine's web files (`index.html` and the files beside it, a web export of this project) with the game's `content.mage` in the same folder. The page fetches the content file when it opens. It needs a web host: a browser does not run it from a folder. A browser keeps the whole content file in memory, so this suits games of ordinary size.
+For the web, the game is the engine's web files (`index.html` and the files beside it, a web export of this project) with the game's `content.mage` in the same folder. It needs a web host: a browser does not run it from a folder. When the page opens it fetches the start of the content file (all text, and the pictures of the loading screen and the main menu); every other picture is fetched by itself when the game first shows it, so a game with many pictures starts as fast as one with few. This works on a host that can send parts of a file (byte ranges), as most do; from a host that cannot, the page fetches the whole content file and keeps it in memory. To bring out a new version, upload the new `content.mage` over the old one: a page opened after that plays the new one.
 
 ## Layout
 

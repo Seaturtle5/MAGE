@@ -6,15 +6,31 @@ extends RefCounted
 ## only the most recently shown pictures are kept, up to `budget` bytes, so a long
 ## session does not gather every picture it ever showed at full size. A picture a
 ## view still shows stays alive there after the cache lets it go.
+##
+## A picture that has to be fetched first (a game in a browser, ContentFiles.waits())
+## is given at once as an empty texture, which becomes the picture when it has
+## arrived: a view that shows it need do nothing, and one that measures it
+## listens to `arrived`.
+
+## A fetched picture is in its texture now (`key` as texture() was asked).
+signal arrived(key: String)
+
+## How long a picture that could not be fetched is left alone before it is asked for again.
+const RETRY_MSEC := 15000
 
 ## The pixels a picture may fill: the largest screen (set by the interface).
 var box := Vector2i(1920, 1080)
 ## The most the kept pictures may take together, in bytes.
 var budget: int = 256 * 1024 * 1024
+## Fetches a picture that is not here: func(path: String, done: Callable), where
+## done takes the Image, or null when it could not be fetched. Set by the
+## interface of a game whose content comes in parts.
+var fetch := Callable()
 
 var _textures: Dictionary = {}  ## key -> Texture2D, the least recently shown first
 var _bytes: Dictionary = {}  ## key -> the picture's size in bytes
 var _total: int = 0
+var _failed: Dictionary = {}  ## key -> when its fetch failed (msec)
 
 
 ## The picture in `path` as a texture (null if it cannot be read), kept under `key`.
@@ -30,6 +46,8 @@ func texture(key: String, path: String, cover: bool = false) -> Texture2D:
 		return known
 	if path == "" or not ContentFiles.file_exists(path):
 		return null
+	if ContentFiles.waits(path):
+		return _fetched(key, path, cover)
 	var img := ContentFiles.image(path)
 	if img == null or img.is_empty():
 		return null
@@ -42,10 +60,41 @@ func texture(key: String, path: String, cover: bool = false) -> Texture2D:
 	return made
 
 
+## An empty texture for a picture that is being fetched; it becomes the picture.
+## Null when nothing can fetch it, or a fetch just failed.
+func _fetched(key: String, path: String, cover: bool) -> Texture2D:
+	if not fetch.is_valid() or (_failed.has(key) and Time.get_ticks_msec() - int(_failed[key]) < RETRY_MSEC):
+		return null
+	_failed.erase(key)
+	var waiting := ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	_textures[key] = waiting
+	_bytes[key] = 0
+	fetch.call(path, _arrived.bind(key, cover, waiting))
+	return waiting
+
+
+func _arrived(img: Image, key: String, cover: bool, waiting: ImageTexture) -> void:
+	var kept: bool = _textures.get(key) == waiting  # not let go or cleared meanwhile
+	if img == null or img.is_empty():
+		if kept:
+			_textures.erase(key)
+			_bytes.erase(key)
+			_failed[key] = Time.get_ticks_msec()
+		return
+	shrink(img, box, cover)
+	waiting.set_image(img)  # the views that show it draw it now
+	if kept:
+		_bytes[key] = img.get_data_size()
+		_total += img.get_data_size()
+		_trim(key)
+	arrived.emit(key)
+
+
 ## Forgets every picture (pictures were added, removed or switched).
 func clear() -> void:
 	_textures.clear()
 	_bytes.clear()
+	_failed.clear()
 	_total = 0
 
 

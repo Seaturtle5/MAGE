@@ -10,6 +10,12 @@ extends RefCounted
 ##
 ## The file keeps content from being opened, read or changed with ordinary
 ## tools. It is not a vault: the game must read it, so what it needs is here.
+##
+## The start's part comes first: all text, then the pictures a game shows
+## before it is played (the build names them); `info.start` is where that part
+## ends. A game in a browser fetches the header, the list and that part, and
+## each later picture by itself when it is first shown (open_parts(),
+## take_start(), here(), place(), opened()).
 
 const MAGIC := "MAGE"
 const FORMAT := 1
@@ -27,6 +33,7 @@ var _key := PackedByteArray()
 var _salt := PackedByteArray()
 var _lock := Mutex.new()
 var _file: FileAccess = null
+var _start := PackedByteArray()  ## of a file opened in parts: its bytes from HEADER on
 
 
 ## The engine's version, which a content file is built and checked for.
@@ -41,27 +48,63 @@ static func open(file_path: String) -> Dictionary:
 	var f := FileAccess.open(file_path, FileAccess.READ)
 	if f == null:
 		return {"error": "The content file could not be opened: %s" % file_path}
-	if f.get_length() < HEADER or f.get_buffer(4).get_string_from_ascii() != MAGIC:
-		return {"error": "This is not a MAGE content file: %s" % file_path}
-	var format := f.get_32()
-	if format != FORMAT:
-		return {"error": "The content file %s was built in format %d; this engine reads format %d. Build the game again with this engine, or use the engine it was built with." % [file_path.get_file(), format, FORMAT]}
-	var out := MageFile.new()
-	out.path = file_path
-	out._salt = f.get_buffer(16)
-	out._key = _key_for(out._salt)
-	var at := f.get_64()
-	var length := f.get_64()
-	if at < HEADER or length <= 0 or at + length > f.get_length():
+	var head := read_head(f.get_buffer(HEADER) if f.get_length() >= HEADER else PackedByteArray(), file_path)
+	if head.has("error"):
+		return head
+	if head.list_at + head.list_size > f.get_length():
 		return {"error": "The content file is damaged or was not finished: %s" % file_path}
-	f.seek(at)
-	var raw := _open_bytes(f.get_buffer(length), out._key, out._salt, at, true)
-	var list: Variant = bytes_to_var(raw) if not raw.is_empty() else null
-	if not list is Dictionary or not (list as Dictionary).get("files") is Dictionary:
-		return {"error": "The content file is damaged: %s" % file_path}
-	out.info = list.get("info", {})
-	out._files = list.files
-	out._file = f
+	f.seek(head.list_at)
+	var out := _with_list(head, f.get_buffer(head.list_size), file_path)
+	if out.has("file"):
+		(out.file as MageFile)._file = f
+	return out
+
+
+## What a content file's first HEADER bytes say: {"salt", "list_at", "list_size"},
+## where its list lies, or {"error": why they are not a content file's}.
+static func read_head(head: PackedByteArray, name: String = "content.mage") -> Dictionary:
+	if head.size() < HEADER or head.slice(0, 4).get_string_from_ascii() != MAGIC:
+		return {"error": "This is not a MAGE content file: %s" % name}
+	var format := head.decode_u32(4)
+	if format != FORMAT:
+		return {"error": "The content file %s was built in format %d; this engine reads format %d. Build the game again with this engine, or use the engine it was built with." % [name.get_file(), format, FORMAT]}
+	var at := head.decode_s64(24)
+	var length := head.decode_s64(32)
+	if at < HEADER or length <= 0:
+		return {"error": "The content file is damaged or was not finished: %s" % name}
+	return {"salt": head.slice(8, 24), "list_at": at, "list_size": length}
+
+
+## A content file of which only parts are here, as a game in a browser has it:
+## what read_head() said and the list's bytes. Its files are known (has()) and
+## none can be read (here()) until the start's part is given with take_start().
+static func open_parts(head: Dictionary, list: PackedByteArray, name: String = "content.mage") -> Dictionary:
+	return _with_list(head, list, name)
+
+
+## Where the start's part ends: the game reads no further before it is played.
+## 0 when the file does not say (it was built before parts were).
+func start_end() -> int:
+	return int(info.get("start", 0))
+
+
+## Gives a content file opened in parts its bytes from HEADER on, as far as they
+## were fetched (to start_end(), or the whole rest).
+func take_start(fetched: PackedByteArray) -> void:
+	_start = fetched
+
+
+static func _with_list(head: Dictionary, list: PackedByteArray, name: String) -> Dictionary:
+	var out := MageFile.new()
+	out.path = name
+	out._salt = head.salt
+	out._key = _key_for(out._salt)
+	var raw := _open_bytes(list, out._key, out._salt, int(head.list_at), true)
+	var read: Variant = bytes_to_var(raw) if not raw.is_empty() else null
+	if not read is Dictionary or not (read as Dictionary).get("files") is Dictionary:
+		return {"error": "The content file is damaged: %s" % name}
+	out.info = read.get("info", {})
+	out._files = read.files
 	for inside: String in out._files:
 		out._note(inside)
 	for folder: String in out._dirs:
@@ -98,16 +141,43 @@ func size_of(inside: String) -> int:
 	return int(_files[inside][2]) if _files.has(inside) else 0
 
 
-## A file's bytes as they were packed; empty when it is not there.
+## A file's bytes as they were packed; empty when it is not there, or not here yet.
 func bytes(inside: String) -> PackedByteArray:
-	if not _files.has(inside):
+	if not here(inside):
 		return PackedByteArray()
 	var entry: Array = _files[inside]
-	# One reader at a time: the game loads on a thread while it shows a picture.
-	_lock.lock()
-	_file.seek(int(entry[0]))
-	var stored := _file.get_buffer(int(entry[1]))
-	_lock.unlock()
+	var stored: PackedByteArray
+	if _file == null:
+		stored = _start.slice(int(entry[0]) - HEADER, int(entry[0]) - HEADER + int(entry[1]))
+	else:
+		# One reader at a time: the game loads on a thread while it shows a picture.
+		_lock.lock()
+		_file.seek(int(entry[0]))
+		stored = _file.get_buffer(int(entry[1]))
+		_lock.unlock()
+	return _open_bytes(stored, _key, _salt, int(entry[0]), int(entry[3]) & _COMPRESSED != 0)
+
+
+## Whether a file's bytes can be read now. Of a content file opened in parts
+## only the fetched part is here; the rest is fetched file by file (place(), opened()).
+func here(inside: String) -> bool:
+	if not _files.has(inside):
+		return false
+	var entry: Array = _files[inside]
+	return _file != null or int(entry[0]) - HEADER + int(entry[1]) <= _start.size()
+
+
+## Where a file lies in the content file: [its first byte, how many bytes].
+func place(inside: String) -> Array:
+	return [int(_files[inside][0]), int(_files[inside][1])] if _files.has(inside) else [0, 0]
+
+
+## A file's bytes as they were packed, from its bytes as they lie in the content
+## file (fetched from place()); empty when those are not the file's.
+func opened(inside: String, stored: PackedByteArray) -> PackedByteArray:
+	if not _files.has(inside) or stored.size() != int(_files[inside][1]):
+		return PackedByteArray()
+	var entry: Array = _files[inside]
 	return _open_bytes(stored, _key, _salt, int(entry[0]), int(entry[3]) & _COMPRESSED != 0)
 
 
@@ -156,6 +226,10 @@ class Writer:
 		_f.store_64(0)  # where the list starts, filled in by finish()
 		_f.store_64(0)
 		return true
+
+	## Where the next file will lie.
+	func position() -> int:
+		return _f.get_position()
 
 	## Adds a file under its path inside. Text is compressed; pictures are packed as they are.
 	func add(inside: String, data: PackedByteArray, compress := true) -> void:

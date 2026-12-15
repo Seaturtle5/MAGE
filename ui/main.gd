@@ -92,6 +92,7 @@ var scene_plate: Control  ## the framed picture beside a scene's text
 var scene_credit: Label
 var scene_caption: Control  ## the credit and the links, under the scene's picture
 var pictures := PictureCache.new()  ## the content pictures shown lately, shrunk to the screen
+var web_content: WebContent  ## in a browser: fetches the content file's start, then each picture when it is shown
 var icon_cache: Dictionary = {}
 
 # Panels
@@ -219,7 +220,7 @@ func _load_with_loading_screen(folders: Array) -> void:
 	var info := ContentDB.peek_loading(folders)
 	var sheet: Texture2D = null
 	if info.has("image"):
-		var img := Image.load_from_file(str(info.image))
+		var img := ContentFiles.image(str(info.image))  # also from a built game's content file
 		if img != null:
 			sheet = ImageTexture.create_from_image(img)
 	var screen := LoadingScreen.new()
@@ -316,32 +317,44 @@ func _build_content() -> void:
 
 
 ## In a browser no file lies beside the program: the game fetches its
-## `content.mage` from where its page is, before anything else, and keeps it
-## in memory for this visit.
+## `content.mage` from where its page is, before anything else. A host that
+## gives parts of a file is asked for the start's part only (the text and the
+## first pictures), and for each other picture when it is first shown; from
+## any other host the whole file is fetched and kept in memory for this visit.
 func _fetch_web_content() -> void:
 	var page := str(JavaScriptBridge.eval("window.location.href.split('#')[0].split('?')[0]"))
 	var note := Label.new()
 	note.text = "Loading the game…"
 	note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	add_child(note)
-	var request := HTTPRequest.new()
-	add_child(request)
-	var done: Array = []
-	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-		done.append(body if result == HTTPRequest.RESULT_SUCCESS and code == 200 else PackedByteArray()))
-	if request.request(page.left(page.rfind("/") + 1) + "content.mage") == OK:
-		while done.is_empty():
-			note.text = "Loading the game… %.1f MB" % (request.get_downloaded_bytes() / 1048576.0)
-			await get_tree().process_frame
-	# A page without a content file answers with something else, or nothing.
-	if not done.is_empty() and (done[0] as PackedByteArray).slice(0, 4).get_string_from_ascii() == MageFile.MAGIC:
+	web_content = WebContent.new()
+	add_child(web_content)
+	var got: Array = []
+	_start_web_content(page.left(page.rfind("/") + 1) + "content.mage", got)
+	while got.is_empty():
+		note.text = "Loading the game… %.1f MB" % (web_content.received / 1048576.0)
+		await get_tree().process_frame
+	note.queue_free()
+
+
+func _start_web_content(url: String, got: Array) -> void:
+	var fetched := await web_content.start(url)
+	if fetched.has("file"):
+		ContentFiles.use_file(fetched.file)
+		pictures.fetch = web_content.picture
+		pictures.arrived.connect(_picture_arrived)
+	elif fetched.has("whole"):
 		var file := FileAccess.open(WEB_CONTENT, FileAccess.WRITE)
 		if file != null:
-			file.store_buffer(done[0])
+			file.store_buffer(fetched.whole)
 			file.close()
 			launch.content = WEB_CONTENT
-	request.queue_free()
-	note.queue_free()
+	got.append(true)
+
+
+## A fetched picture is on the screen now: what was laid out by its size is laid out again.
+func _picture_arrived(_key: String) -> void:
+	_fit_scene_art()
 
 
 ## A built game's content file: the one named with `--content`, else a
@@ -366,12 +379,13 @@ func _content_file() -> String:
 ## its saves and settings in a folder of its own, so two games made with the
 ## same engine never share them. Returns why the file cannot be read, or nothing.
 func _use_built_content() -> String:
-	var file := _content_file()
-	if file == "":
-		return ""
-	var problem := ContentFiles.use(file)
-	if problem != "":
-		return problem
+	if web_content == null or web_content.file == null:  # a browser's content file opened in parts is in use already
+		var file := _content_file()
+		if file == "":
+			return ""
+		var problem := ContentFiles.use(file)
+		if problem != "":
+			return problem
 	var game: Dictionary = ContentFiles.built().info.get("game", {})
 	var id := str(game.get("id", "")).validate_filename()
 	if launch.data == "" and id != "":

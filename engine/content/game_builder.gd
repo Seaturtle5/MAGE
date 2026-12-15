@@ -67,20 +67,39 @@ static func build(folders: Array, out_path: String, progress: Progress = null) -
 	if not writer.start(part):
 		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
 		return result
+	# The start's part first: all text, then the pictures shown before the game is
+	# played. A game in a browser fetches that part, and each other picture when
+	# it is first shown.
 	var ids: Array = []
+	var texts: Array = []  # [path inside, file]
+	var pictures: Array = []
 	for p: Dictionary in db.packs:
 		ids.append(p.id)
-		if progress != null:
-			progress._pack(str(p.def.fields["name"].value) if p.def.fields.has("name") else str(p.id), ids.size() - 1, db.packs.size())
 		for file: String in pack_files(str(p.path)):
-			var data := ContentFiles.bytes(file)
+			var entry := [str(p.id).path_join(file.trim_prefix(str(p.path)).trim_prefix("/")), file, ids.size() - 1]
+			if file.get_extension().to_lower() in PICTURES:
+				pictures.append(entry)
+			else:
+				texts.append(entry)
+	var first := start_pictures(db)
+	var early: Array = pictures.filter(func(entry: Array) -> bool: return entry[1] in first)
+	var late: Array = pictures.filter(func(entry: Array) -> bool: return entry[1] not in first)
+	var start := 0
+	var parts := [texts, early, late]
+	for part_index in parts.size():
+		for entry: Array in parts[part_index]:
+			if progress != null:
+				var pack: Dictionary = db.packs[int(entry[2])]
+				progress._pack(str(pack.def.fields["name"].value) if pack.def.fields.has("name") else str(pack.id), result.files, texts.size() + pictures.size())
 			# Text shrinks to a quarter; pictures are packed already.
-			writer.add(str(p.id).path_join(file.trim_prefix(str(p.path)).trim_prefix("/")), data, file.get_extension().to_lower() not in PICTURES)
+			writer.add(str(entry[0]), ContentFiles.bytes(str(entry[1])), part_index == 0)
 			result.files += 1
+		if part_index == 1:
+			start = writer.position()
 	# The game pack is the one with a title; a game without one goes by its last pack.
 	result.id = str(brand.get("pack", ids[-1]))
 	var info := {"engine": MageFile.engine(), "checked": true, "asked": db.asked.keys(), "packs": ids,
-		"game": {"id": result.id, "name": result.game, "version": result.version}}
+		"game": {"id": result.id, "name": result.game, "version": result.version}, "start": start}
 	if not writer.finish(info):
 		DirAccess.remove_absolute(part)
 		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
@@ -93,6 +112,28 @@ static func build(folders: Array, out_path: String, progress: Progress = null) -
 	result.bytes = writer.size
 	result.ok = true
 	return result
+
+
+## The picture files a game shows before it is played: the game pack's loading
+## pictures, icon, background, logo and menu icons.
+static func start_pictures(db: ContentDB) -> Array:
+	var out: Array = []
+	var brand := db.branding()
+	var ids: Array = [brand.get("icon", ""), brand.get("background", ""), brand.get("logo", "")]
+	ids.append_array(Array(brand.get("menu icons", [])))
+	for id: Variant in ids:
+		var file := db.image_file(str(id))
+		if file != "" and file not in out:
+			out.append(file)
+	for p: Dictionary in db.packs:
+		if not p.def.fields.has("loading"):
+			continue
+		for id: String in str(p.def.fields["loading"].value).split(",", false):
+			for ext: String in PICTURES:
+				var file := str(p.path).path_join("images/%s.%s" % [id.strip_edges(), ext])
+				if ContentFiles.file_exists(file) and file not in out:
+					out.append(file)
+	return out
 
 
 ## The files of a pack the game reads: its .fsc files, and the pictures in `images`.
