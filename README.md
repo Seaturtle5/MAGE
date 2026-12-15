@@ -209,6 +209,7 @@ MAGE.exe --headless -- --build "My Game/content.mage" --packs packs
 Then copy the engine's program into the folder and give it the game's name.
 
 - `content.mage` holds the packs' `.fsc` files and the pictures in their `images` folders, compressed and encrypted. Players cannot open, read or change it with ordinary tools. It is not a vault: the game has to read it, so someone who studies the engine can.
+- The content file keeps when it was built. A built game shows that after its version on the main menu ("Version 1.2 · Built 2026-12-15 14:32 UTC"), and a bug report sent from the game carries it, so two builds of the same version can be told apart.
 - The packs are checked as the game checks them, and a game with errors is not built: the problems are listed with file and line.
 - A built game skips the content check when it starts, because the build did it. Packs lying beside it (in `packs/` next to the program, or the player's own) still load and are checked. A content file built by another version of the engine is checked again in full.
 - A built game keeps its saves and settings in a folder of its own inside the engine's data folder (`games/<the game pack's ID>`), so two games made with the engine do not share them.

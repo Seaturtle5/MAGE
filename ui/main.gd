@@ -3749,7 +3749,7 @@ func _show_title() -> void:
 		title.set_branding(str(b.get("title", "")), str(b.get("subtitle", "")), _pack_image(str(b.get("logo", "")), false),
 			_pack_image(str(b.get("background", "")), false, true), str(b.get("about", "")),
 			Array(b.get("menu icons", [])).map(func(id): return _pack_image(str(id), false)).filter(func(t): return t != null),
-			str(b.get("version", "")))
+			str(b.get("version", "")), ContentFiles.built_when())
 		title.set_report_tip(_report_tip())
 	move_child(title, get_child_count() - 1)
 	title.visible = true

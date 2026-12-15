@@ -12,6 +12,7 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 - The quickbar is hidden in a game without items, and Settings can hide it (Quickbar: Shown or Hidden).
 - Screenshot step `quickbar N ITEM` (the carried item goes into the quickbar's Nth cell).
 - In a browser the game fetches only the start of its content file when the page opens (all text, and the pictures of the loading screen and the main menu) and each other picture by itself when it is first shown. A game of 59 packs: 17 MB at the start in place of 408 MB. Nothing is added to the build or the upload: the game asks the web host for parts of the same `content.mage`. From a host that cannot send parts of a file the whole file is fetched, as before.
+- A build says when it was made: `--build` writes the time into the content file, a built game shows it after its version on the main menu ("Built 2026-12-15 14:32 UTC"), and a bug report from the game carries it (`build.build_id`), so two builds of one version can be told apart.
 - A content file is written with all text first, then the pictures shown before the game is played, then the other pictures. Content files built before still play everywhere; in a browser they are fetched whole.
 - Screenshot steps `keyboard N` (the window as a phone's with the on-screen keyboard open, N pixels tall; `keyboard off` closes it) and `focus` (the first text field on screen takes the focus).
 

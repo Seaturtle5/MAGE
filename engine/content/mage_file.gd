@@ -25,7 +25,8 @@ const _COMPRESSED := 1
 const _LARGEST := 1 << 31  ## no packed file is larger than this
 
 var path := ""
-## What the build wrote about the game: {"engine", "checked", "asked", "game", "packs"}.
+## What the build wrote about the game: {"engine", "checked", "asked", "game", "packs",
+## "start" (where the start's part ends), "built" (when it was built)}.
 var info: Dictionary = {}
 var _files: Dictionary = {}  ## path inside -> [offset, stored bytes, real bytes, flags]
 var _dirs: Dictionary = {}  ## folder inside ("" is the top) -> {"files": [names], "dirs": [names]}

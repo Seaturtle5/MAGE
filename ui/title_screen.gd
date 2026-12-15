@@ -254,9 +254,10 @@ static func engine_version() -> String:
 
 ## Title, subtitle, logo and background textures, footer text and the hover
 ## pictures from the content; empty values keep the defaults.
-## `version` is the game's own, shown after the subtitle.
+## `version` is the game's own, shown after the subtitle; `built` is when a
+## built game's content file was made, shown after that.
 func set_branding(title: String, subtitle: String, logo: Texture2D, background: Texture2D, footer: String,
-		menu_art: Array = [], version: String = "") -> void:
+		menu_art: Array = [], version: String = "", built: String = "") -> void:
 	_menu_art = menu_art
 	if title != "":
 		_title.text = title
@@ -265,6 +266,8 @@ func set_branding(title: String, subtitle: String, logo: Texture2D, background: 
 		line.append(subtitle)
 	if version != "":
 		line.append("Version " + version)
+	if built != "":
+		line.append("Built " + built)
 	_subtitle.text = " · ".join(line).to_upper()
 	_subtitle.visible = not line.is_empty()
 	_background.texture = background

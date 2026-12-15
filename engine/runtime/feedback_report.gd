@@ -42,7 +42,8 @@ const KINDS := {"bug": "Bug", "suggestion": "Suggestion", "feedback": "Feedback"
 ## How much a report holds: the basic report, with the game's state, and with a save too.
 const LEVELS := ["Basic", "State", "State and save"]
 ## The keys of a gathered report, and no others (plus "discord" when the
-## player gives their Discord username, "state" and "save" when added).
+## player gives their Discord username, "build_id" in a built game: when its
+## content file was built, "state" and "save" when added).
 const KEYS := ["report_id", "kind", "level", "text", "place_id", "place_name", "playing", "steps",
 	"game_version", "engine_version", "godot_version", "platform", "omitted"]
 ## What the interface may tell about the screen (`add_state`'s `client`).
@@ -198,6 +199,8 @@ static func gather(db: ContentDB, game, text: String, engine_version: String, di
 	var contact := clean_name(discord)
 	if contact != "":
 		out["discord"] = contact
+	if ContentFiles.built_when() != "":
+		out["build_id"] = ContentFiles.built_when()  # tells two builds of one version apart
 	if game == null or game.state == null:
 		return out
 	var loc: String = game.state.location
@@ -378,6 +381,8 @@ static func document(report: Dictionary) -> Dictionary:
 		doc["discord"] = report.discord
 	doc["build"] = {"game_version": report.game_version, "engine_version": report.engine_version,
 		"godot_version": report.godot_version, "platform": report.platform}
+	if str(report.get("build_id", "")) != "":
+		doc["build"]["build_id"] = report.build_id
 	doc["context"] = {"place_id": report.place_id, "place_name": report.place_name, "playing": report.playing,
 		"steps": report.steps}
 	if report.has("state"):
@@ -590,8 +595,9 @@ static func _playing(report: Dictionary) -> String:
 
 
 static func _versions(report: Dictionary) -> String:
-	return "Game %s · Engine %s" % [str(report.game_version) if str(report.game_version) != "" else "?",
+	var out := "Game %s · Engine %s" % [str(report.game_version) if str(report.game_version) != "" else "?",
 		str(report.engine_version) if str(report.engine_version) != "" else "?"]
+	return out + " · Built %s" % report.build_id if str(report.get("build_id", "")) != "" else out
 
 
 ## A number of characters as a size ("12 kB").

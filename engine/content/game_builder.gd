@@ -40,7 +40,7 @@ class Progress:
 
 
 static func build(folders: Array, out_path: String, progress: Progress = null) -> Dictionary:
-	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "id": "", "version": ""}
+	var result := {"ok": false, "out": out_path, "errors": [], "warnings": 0, "packs": 0, "files": 0, "bytes": 0, "game": "", "id": "", "version": "", "built": ""}
 	if folders.is_empty():
 		result.errors.append({"path": "", "line": 0, "message": "No packs were named to build from."})
 		return result
@@ -99,7 +99,8 @@ static func build(folders: Array, out_path: String, progress: Progress = null) -
 	# The game pack is the one with a title; a game without one goes by its last pack.
 	result.id = str(brand.get("pack", ids[-1]))
 	var info := {"engine": MageFile.engine(), "checked": true, "asked": db.asked.keys(), "packs": ids,
-		"game": {"id": result.id, "name": result.game, "version": result.version}, "start": start}
+		"game": {"id": result.id, "name": result.game, "version": result.version}, "start": start, "built": stamp()}
+	result.built = str(info.built)
 	if not writer.finish(info):
 		DirAccess.remove_absolute(part)
 		result.errors.append({"path": out_path, "line": 0, "message": writer.error})
@@ -112,6 +113,12 @@ static func build(folders: Array, out_path: String, progress: Progress = null) -
 	result.bytes = writer.size
 	result.ok = true
 	return result
+
+
+## When a build is made, as the content file keeps it and the game shows it:
+## "2026-12-15 14:32 UTC". It tells two builds of one version apart.
+static func stamp() -> String:
+	return Time.get_datetime_string_from_system(true, true).left(16) + " UTC"
 
 
 ## The picture files a game shows before it is played: the game pack's loading
@@ -164,6 +171,8 @@ static func summary(result: Dictionary) -> String:
 		lines.append("%s:%d  %s" % [e.path, e.line, e.message] if str(e.path) != "" else str(e.message))
 	if result.ok:
 		lines.append("Built %s: %d packs, %d files, %.1f MB." % [result.out, result.packs, result.files, result.bytes / 1048576.0])
+		if str(result.get("built", "")) != "":
+			lines.append("Build: %s." % result.built)
 	else:
 		lines.append("Not built: %d problem%s." % [result.errors.size(), "" if result.errors.size() == 1 else "s"])
 	return "\n".join(lines)

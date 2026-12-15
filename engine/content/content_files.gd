@@ -38,6 +38,12 @@ static func built() -> MageFile:
 	return _built
 
 
+## When the content file in use was built ("2026-12-15 14:32 UTC"); nothing for
+## a game played from folders, or a content file that does not say.
+static func built_when() -> String:
+	return str(_built.info.get("built", "")) if _built != null else ""
+
+
 static func is_built(path: String) -> bool:
 	return path.begins_with(ROOT)
 
