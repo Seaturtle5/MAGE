@@ -122,7 +122,7 @@ requires: base-pack
 
 The pack that is the game also sets `title`, `subtitle`, `logo`, `background`, `icon` (a picture for the game's window, in place of the engine's) and `about`, and may set a `start notice` (shown each time the game starts), a `feedback webhook` (a Discord webhook address that the Report a bug / Feedback button sends players' short reports to) and a `feedback receiver` (an address of your own that gets the whole report as JSON, with the state of the game and a save when the player allows it).
 
-Content files are meant to be read and written without programming. [Writing content by hand](docs/writing-content.md) lists everything a writer can use: the structure of a file, the lines of a story, the options of a choice, the bracket tags in text, the conditions and the actions. A short example:
+Content files are meant to be read and written without programming. [Writing content by hand](docs/writing-content.md) lists everything a writer can use: the structure of a file, the lines of a story, the options of a choice, the bracket tags in text, the conditions and the actions. The same guide with figures and pictures, as a PDF made for version 1.0.3.3: [MAGE-writing-content-1.0.3.3.pdf](docs/MAGE-writing-content-1.0.3.3.pdf). A short example:
 
 ```
 == menu mira.talk
