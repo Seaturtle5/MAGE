@@ -4,6 +4,8 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+## 1.0.3.3 (2026-12-15)
+
 **New**
 - A guide for writers, `docs/writing-content.md`: how a content file is built, the lines of a story, what a choice can carry, every bracket tag for text, the conditions and the actions, each checked against the engine.
 - The writers' guide as a PDF with figures and pictures from the example game: `docs/MAGE-writing-content-1.0.3.3.pdf`.
