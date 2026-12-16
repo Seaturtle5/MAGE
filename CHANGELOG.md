@@ -4,6 +4,9 @@ Changes to MAGE, the Modular Adventure Game Engine, for people who make games wi
 
 ## Next version (not built yet)
 
+**Fixed**
+- An Android game made with Godot's own export can carry its content file inside the app: put there as `content.mage.pck`, which Godot stores as it is. Godot compresses a `content.mage` it puts into an Android app, and the game then said "This is not a MAGE content file".
+
 ## 1.0.3.3 (2026-12-15)
 
 **New**

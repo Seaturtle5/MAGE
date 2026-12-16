@@ -30,7 +30,12 @@ const CONTENT_PREFS := "user://content_settings.json"
 const PLAYER_PACKS := "user://packs"
 const CHECK_RECORD := "user://content_check.json"  ## the last clean check of the packs (ContentDB.check_record)
 const WEB_CONTENT := "/tmp/content.mage"  ## where a browser game keeps the content file it fetched
-const INSIDE_CONTENT := "res://content.mage"  ## a content file inside the program itself (an Android app)
+## A content file inside the program itself (an Android app), under either name.
+## The second is for an app made with Godot's own export: Godot compresses every
+## file it puts into an Android app except a few kinds, and then cannot open
+## the compressed file where it lies in the app (the game reads nothing and
+## says it is not a content file); a ".pck" is a kind Godot stores as it is.
+const INSIDE_CONTENT: Array[String] = ["res://content.mage", "res://content.mage.pck"]
 ## Display preferences, kept outside saves.
 const PREFS := "user://preferences.cfg"
 const REPORT_LABEL := "Report a bug / Feedback"
@@ -372,7 +377,16 @@ func _content_file() -> String:
 	if FileAccess.file_exists(file):
 		return file
 	# An Android app has no folder: its content file is among the app's own files.
-	return INSIDE_CONTENT if FileAccess.file_exists(INSIDE_CONTENT) else ""
+	return inside_content(FileAccess.file_exists)
+
+
+## The content file inside the program, by the first of its names that `exists`
+## knows; "" when there is none.
+static func inside_content(exists: Callable) -> String:
+	for inside: String in INSIDE_CONTENT:
+		if exists.call(inside):
+			return inside
+	return ""
 
 
 ## Takes the built content into use, when the game has one. A built game keeps
